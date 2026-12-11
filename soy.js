@@ -2428,6 +2428,7 @@ window.AnahtarSoy = (() => {
     yazi.replaceChildren(el('small', '', `${hkNo + 1} / ${SHK.length} · ${s.cag}`), el('h3', '', s.ad));
     for (const c of hikayeYazi(hkNo)) yazi.appendChild(el('p', '', c));
     if (son) yazi.appendChild(el('p', 'not', 'Kaynak: Vikipedi ve DergiPark; özetlenerek yazıldı. Adın Şam Bayadı obasından geldiği eski yer adı kayıtlarına dayanır, kesin bir belge değildir.'));
+    if (son && HK_SES.some((_, i) => hkKayitVar(i))) yazi.appendChild(el('p', 'not', '“Dinle”: ilk yedi durak kayıtlı sestir (yapay zekâ ile üretildi). Bu durak, kayıtların cihazdan çıkmaması için cihazın sesiyle okunur.'));
     nok.replaceChildren();
     SHK.forEach((x, i) => { const li = el('li', i === hkNo ? 'simdi' : i < hkNo ? 'gecti' : ''); li.setAttribute('aria-label', `${i + 1}. durak: ${x.ad}${i === hkNo ? ' (şimdi)' : ''}`); nok.appendChild(li); });
     $('soy-hk-geri').disabled = !hkNo;
@@ -2440,24 +2441,63 @@ window.AnahtarSoy = (() => {
     const d = $('soy-hk-dinle');
     d.textContent = hkOynuyor ? 'Durdur' : 'Dinle'; d.setAttribute('aria-pressed', String(hkOynuyor));
   }
+  /* Kayıtlı anlatım: ilk yedi durak ses/sb1.mp3 … sb7.mp3 dosyalarından çalınır (uygulama sahibinin kendi sesinin
+     kopyasıyla, yapay zekâ ile üretilmiş kayıtlar). Kayıt yalnız durağın metni kayıtta okunan metinle aynıysa kullanılır
+     (HK_SES: "durak adı. durak yazısı" metninin sağlaması); metin değiştiyse, dosya yoksa ya da çalınamıyorsa durağı
+     cihazın sesi okur. Son durak aile kayıtlarından kurulur: dışarıda seslendirilmedi, hep cihazın sesiyle okunur. */
+  const HK_SES = [3380590383, 2441455839, 4246267026, 1150077098, 3257537276, 146823015, 792666905];
+  const hkSaglama = (x) => { let h = 5381; for (let i = 0; i < x.length; i++) h = (h * 33 + x.charCodeAt(i)) >>> 0; return h; };
+  const hkKayitVar = (no) => no < HK_SES.length && hkSaglama(SHK[no].ad + '. ' + SHK[no].yazi.join(' ')) === HK_SES[no];
+  const hkTampon = new Map();
+  let hkKaynak = null;
+  function hkKayitSus() { const k = hkKaynak; hkKaynak = null; if (k) { try { k.onended = null; k.stop(); } catch { /* durmuş */ } } }
+  async function hkKayitCal(no, j, bitince) { // true: kayıt çalıyor (ya da bu arada durduruldu); false: cihaz sesi okusun
+    const ac = sesBagi();
+    if (!ac) return false;
+    try {
+      if (ac.state === 'suspended') await ac.resume();
+      let t = hkTampon.get(no);
+      if (!t) {
+        const y = await fetch(`ses/sb${no + 1}.mp3`);
+        if (!y.ok) return false;
+        const ham = await y.arrayBuffer();
+        t = await new Promise((ok, hata) => ac.decodeAudioData(ham, ok, hata));
+        hkTampon.set(no, t);
+      }
+      if (j !== hkJeton || !hkOynuyor) return true;
+      hkKayitSus();
+      const k = ac.createBufferSource();
+      k.buffer = t; k.connect(ac.destination);
+      k.onended = () => { if (hkKaynak === k) { hkKaynak = null; bitince(); } };
+      hkKaynak = k; k.start();
+      clearTimeout(hkZ); hkZ = setTimeout(bitince, t.duration * 1000 + 3000); // bitiş haberi gelmezse de ilerlenir
+      return true;
+    } catch { return false; }
+  }
   function hikayeDur() {
     hkJeton++; clearTimeout(hkZ);
     if (hkOynuyor) sesSus();
+    hkKayitSus();
     hkOynuyor = false; hikayeDinleYaz();
   }
   function hikayeOku() {
     const j = ++hkJeton, metin = [SHK[hkNo].ad + '.', ...hikayeYazi(hkNo)], uzunluk = metin.join(' ').length;
     let bir = false;
     clearTimeout(hkZ);
+    hkKayitSus(); sesSus();
     const bitince = () => {
       if (bir || j !== hkJeton || !hkOynuyor) return;
       bir = true; clearTimeout(hkZ);
       if (hkNo === SHK.length - 1) { hikayeDur(); return; }
       hkZ = setTimeout(() => { if (j !== hkJeton || !hkOynuyor) return; hkNo++; hikayeCiz(); hikayeOku(); }, 900);
     };
-    const konustu = !hkSessiz && soyle(metin, true, bitince);
-    if (!konustu) hkSessiz = true;
-    hkZ = setTimeout(bitince, konustu ? 5000 + 130 * uzunluk : 2400 + 60 * uzunluk); // ses bitişini bildirmezse de ilerlenir
+    const cihaz = () => {
+      const konustu = !hkSessiz && soyle(metin, true, bitince);
+      if (!konustu) hkSessiz = true;
+      clearTimeout(hkZ); hkZ = setTimeout(bitince, konustu ? 5000 + 130 * uzunluk : 2400 + 60 * uzunluk); // ses bitişini bildirmezse de ilerlenir
+    };
+    if (hkKayitVar(hkNo)) hkKayitCal(hkNo, j, bitince).then((oldu) => { if (!oldu && j === hkJeton && hkOynuyor) cihaz(); });
+    else cihaz();
   }
   function hikayeOyna() {
     if (api) api.dokun();
@@ -3158,7 +3198,7 @@ window.AnahtarSoy = (() => {
     if (a) { try { cin(a, [587.33, 880], 0.06); } catch { /* ses verilemedi */ } }
     setTimeout(() => { if (secili === k.id && K.has(k.id)) soyle([tamAd(k) + '.', [k.dy ? `${de(k.dy)} doğdu` : '', k.il || k.ilce ? `${yerDe(k.il, k.ilce)} ${k.vt ? 'yaşadı' : 'yaşıyor'}` : ''].filter(Boolean).join(', ') + '.'].filter((x) => x.length > 1)); }, 600);
   }
-  function sesKapat() { sesSus(); sesYol(false); if (AC) { try { AC.close(); } catch { /* kapalı */ } AC = null; } }
+  function sesKapat() { sesSus(); sesYol(false); hkKayitSus(); hkTampon.clear(); if (AC) { try { AC.close(); } catch { /* kapalı */ } AC = null; } }
 
   // ---------------------------------------------------------------- kişi formu
   let form = null, eksikAkis = false; // { tur, kisi (ilgili kişi), f (fotoğraf), id (düzenlenen) } · eksikAkis: kayıttan sonra eksikler listesine dönülür

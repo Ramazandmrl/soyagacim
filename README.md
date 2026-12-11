@@ -7,6 +7,6 @@ Ailenin soyağacını tutan uygulama: kuşak tablosu, üç boyutlu ağaç, Türk
 - Eşitleme isteğe bağlıdır ve kapalı gelir. Açılırsa kayıtlar cihazda parolayla şifrelenir; yalnız şifreli kopya kullanıcının kendi GitHub hesabındaki gizli bir dosyada tutulur.
 - Bu depoda kişi kaydı, ad ya da fotoğraf yoktur; yalnız uygulamanın dosyaları vardır.
 
-Sürüm 0.4.0 (deneme yayını).
+Sürüm 0.5.0 (deneme yayını).
 
 © 2026. Tüm hakları saklıdır. Bu depo, uygulamanın telefonda denenebilmesi için yayımlanmıştır; izinsiz kopyalanamaz, dağıtılamaz ya da satılamaz.
