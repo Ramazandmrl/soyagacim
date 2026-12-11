@@ -1076,8 +1076,10 @@ dialog.sheet.soy-hk-sheet { border-top-color: #c8322b; }
 .soy-tam-dugme { margin-left: 6px; }
 .soy-tam-dugme::before { width: 9px; height: 9px; border: 2px solid currentColor; border-radius: 2px; }
 .soy-kart-bas .soy-yol { margin-bottom: 12px; }
-.soy-kart.tam, .soy-sahne.dar .soy-kart.tam, .soy-sahne.g-harita .soy-kart.tam { position: fixed; inset: 0; z-index: 40; width: auto; max-width: none; max-height: none; margin: 0; padding: 16px 16px calc(22px + env(safe-area-inset-bottom, 0px)); border: 0; border-radius: 0; animation: none; }
-.soy-kart.tam .soy-kart-bas, .soy-sahne.dar .soy-kart.tam .soy-kart-bas { margin: -16px -16px 14px; padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 16px; border-radius: 0; }
+/* 0.1.1: tam ekran kuralı her görünümde (tablo, maket, harita; dar ve geniş) geçerlidir. Geniş ekranda yazı 860 px'lik
+   ortalı bir sütunda durur; yan boşluk tek bir değişkenden (--tam-yan) gelir, başlık şeridi kenardan kenara uzanır. */
+.soy-sahne .soy-kart.tam, .soy-sahne.dar .soy-kart.tam, .soy-sahne.g-tablo .soy-kart.tam, .soy-sahne.g-maket .soy-kart.tam, .soy-sahne.g-harita .soy-kart.tam { --tam-yan: max(16px, calc((100vw - 860px) / 2)); position: fixed; inset: 0; z-index: 40; width: auto; max-width: none; max-height: none; margin: 0; padding: 16px var(--tam-yan) calc(22px + env(safe-area-inset-bottom, 0px)); border: 0; border-radius: 0; overflow-x: hidden; animation: none; }
+.soy-sahne .soy-kart.tam .soy-kart-bas, .soy-sahne.dar .soy-kart.tam .soy-kart-bas { margin: -16px calc(-1 * var(--tam-yan)) 14px; padding: calc(14px + env(safe-area-inset-top, 0px)) var(--tam-yan) 16px; border-radius: 0; }
 .soy-kart.tam .soy-soy { max-height: 62vh; }
 .soy-kart.tam .soy-kim h3 { font-size: 1.5rem; }
 .soy-kisi-ozet { grid-template-columns: repeat(4, 1fr); margin: 0 0 12px; }
@@ -1085,7 +1087,6 @@ dialog.sheet.soy-hk-sheet { border-top-color: #c8322b; }
 .soy-kisi-ozet span { font-size: .7rem; line-height: 1.15; }
 .soy-oyku { margin-bottom: 12px; }
 .soy-oyku p { font-size: .95rem; line-height: 1.55; }
-@media (min-width: 900px) { .soy-kart.tam { padding-left: calc((100vw - 860px) / 2); padding-right: calc((100vw - 860px) / 2); } .soy-kart.tam .soy-kart-bas { margin-left: calc((860px - 100vw) / 2); margin-right: calc((860px - 100vw) / 2); padding-left: calc((100vw - 860px) / 2); padding-right: calc((100vw - 860px) / 2); } }
 
 /* ---- v50 · Soyağacı: Ayar penceresi, anahtar roller, anahtar kişinin kendi ağacı ---- */
 .soy-gorunum button#soy-ayar[aria-pressed="true"] { border-color: #f2c14e; background: #c8322b; color: #fff; }

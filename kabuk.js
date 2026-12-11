@@ -83,7 +83,7 @@
   // ---------------------------------------------------------------- ana ekran, yedek
   function evCiz() {
     const n = E.length;
-    $('sa-durum').textContent = n ? `Ağaçta ${n} kişi var.` : 'Ağaç boş. “Ağacı aç” ile önce kendini ekle.';
+    $('sa-durum').textContent = n ? `Ağaçta ${n} kişi var.` : 'Ağaç seninle başlar.';
     $('sa-yedek').hidden = !n;
     if (window.AnahtarSoy) window.AnahtarSoy.rozet();
   }
@@ -190,8 +190,7 @@
       bildir,
       dokun: () => {},
     }));
-    evCiz();
-    window.AnahtarSoy.ac();
+    evCiz(); // açılışta yalnız "Ağaca giriş" görünür; ağaç o düğmeyle açılır
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', basla); else basla();

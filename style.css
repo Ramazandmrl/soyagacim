@@ -1161,7 +1161,7 @@ body.stories-open .banner-izle { top: auto; bottom: 8px; }
   .brand-rade { height: 36px; }
 }
 
-/* ---------------- Anlatıcı (Ramazan) ---------------- */
+/* ---------------- Anlatıcı ---------------- */
 .mic-ic { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; flex: none; }
 .day-today-v { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin-top: 3px; padding: 3px 10px; border-radius: 999px; background: rgba(255, 217, 138, .18); border: 1px solid rgba(255, 217, 138, .45); color: #ffd98a; font-size: .72rem; font-weight: 700; }
 .st-voice { display: block; margin-top: 3px; font-size: .74rem; font-weight: 700; color: #8a4a12; }

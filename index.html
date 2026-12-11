@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
-  <meta name="theme-color" content="#1c2440">
+  <meta name="theme-color" content="#4c0c21">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Soy Ağacım">
@@ -24,20 +24,20 @@
 
 <!-- Ana ekran: ağaç kapalıyken görünür. Kayıtlar yalnız bu cihazda, şifreli durur. -->
 <main class="sa-ev" id="sa-ev">
-  <button type="button" class="sa-damga" id="soy-ac" data-soy-ac aria-label="Soyağacını aç">
+  <span class="sa-kusak" aria-hidden="true"></span>
+  <button type="button" class="sa-damga" id="soy-ac" data-soy-ac aria-label="Ağaca giriş">
     <img src="img/damga.svg" alt="">
     <span class="sa-adet" id="soy-ac-adet"></span>
   </button>
   <h1>Soy Ağacım</h1>
+  <p class="sa-soz">Kökün, dalların, hikâyen</p>
   <p class="sa-durum" id="sa-durum" aria-live="polite">Açılıyor…</p>
   <div class="sa-dugmeler">
-    <button type="button" class="btn primary" id="sa-ac" data-soy-ac>Ağacı aç</button>
-    <button type="button" class="btn" id="sa-yedek">Yedek al</button>
-    <button type="button" class="btn" id="sa-yukle">Yedekten yükle</button>
-    <input type="file" id="sa-dosya" accept="application/json,.json" hidden>
+    <button type="button" class="btn primary" id="sa-ac" data-soy-ac>Ağaca giriş</button>
   </div>
-  <p class="sa-not">Kayıtların yalnız bu cihazda durur ve şifreli saklanır; hiçbir sunucuya gönderilmez. Yedek dosyası belirlediğin parolayla şifrelenir; parolayı unutursan açılamaz.</p>
-  <p class="sa-surum">Sürüm 0.1.0</p>
+  <p class="sa-not">Kayıtların yalnız bu cihazda durur ve şifreli saklanır; hiçbir sunucuya gönderilmez.</p>
+  <p class="sa-surum">Sürüm 0.2.0</p>
+  <span class="sa-kusak alt" aria-hidden="true"></span>
 </main>
 
 <dialog id="dlg-soy" class="soy-pencere" aria-labelledby="soy-baslik">
@@ -57,7 +57,7 @@
     <!-- yakınlaştırma tekerlek ya da iki parmakladır; Tüm, Ayar, Renk ve Tam sayfa burada durur -->
     <span class="soy-islem">
       <button type="button" id="soy-tum" aria-label="Bütün ağacı göster">Tüm</button>
-      <button type="button" id="soy-ayar" aria-haspopup="dialog" aria-pressed="false" hidden>Ayar</button>
+      <button type="button" id="soy-ayar" aria-haspopup="dialog" aria-pressed="false">Ayar</button>
       <button type="button" id="soy-tema" aria-label="Tablo rengini değiştir">Renk</button>
       <button type="button" id="soy-ses" aria-pressed="true">Ses</button>
       <button type="button" id="soy-tam" aria-pressed="false">Tam sayfa</button>
@@ -80,6 +80,8 @@
       <canvas id="soy-harita-tuval" aria-hidden="true"></canvas>
       <div class="soy-yerler" id="soy-yerler" role="group" aria-label="Haritadaki yerler: yere dokununca orada yaşayanlar açılır"></div>
       <button type="button" class="soy-hk-ac" id="soy-hk-ac">Şambayat’ın hikâyesi</button>
+      <!-- 0.2.0: harita görünümü; dokundukça Kabartma, Gece, Alçak uçuş ve Düz harita arasında döner (Ayar'dan da seçilir) -->
+      <button type="button" class="soy-hr-tur" id="soy-hr-tur">Kabartma</button>
     </div>
     <svg class="soy-bag yok" id="soy-bag" aria-hidden="true"><path class="sis"/><path class="oz"/></svg>
     <p class="soy-ipucu" id="soy-ipucu"></p>
@@ -87,6 +89,7 @@
     <div class="soy-bos" id="soy-bos" hidden>
       <p>Ağaç seninle başlar. Önce kendini ekle; sonra kartındaki “Akraba ekle” düğmeleriyle anneni, babanı, eşini ve çocuklarını ekledikçe dallanır ve yeşillenir.</p>
       <button type="button" class="btn primary" id="soy-basla">Kendini ekle</button>
+      <button type="button" class="btn" id="soy-bos-yukle">Yedekten yükle</button>
     </div>
     <div class="soy-liste" id="soy-liste" hidden>
       <div class="soy-liste-ust">
@@ -181,37 +184,61 @@
     </div>
   </form>
 </dialog>
-<!-- Soyağacı · Şambayat’ın hikâyesi (v50): sekiz kısa durak; çizimler soy.js içinde kodla çizilir, indirilen görsel yoktur -->
-<!-- Soyağacı · Ayar (v50): "Beni göster" ve Anahtar roller -->
+<!-- Soyağacı · Ayar (v50; 0.2.0'da genişledi): renk, harita görünümü, hikâye anlatımı, yedek, "Beni göster" ve Anahtar roller -->
 <dialog id="dlg-soy-ayar" class="sheet soy-form-sheet soy-ayar-sheet" aria-labelledby="soy-ay-baslik">
   <div class="stack">
     <div class="sheet-head">
       <h2 id="soy-ay-baslik">Ayar</h2>
       <button type="button" class="icon-btn" data-close aria-label="Kapat"><svg class="i"><use href="#i-x"/></svg></button>
     </div>
-    <div class="row soy-ay-ust">
+    <div class="row soy-ay-ust" id="soy-ay-ust">
       <button type="button" class="btn" id="soy-ay-ben">Beni göster</button>
       <button type="button" class="btn primary" id="soy-ay-don" hidden>Kendi ağacıma dön</button>
     </div>
-    <h3 class="soy-ay-alt">Anahtar roller</h3>
-    <p class="soy-h-not">Anahtar rol verdiğin kişinin kendi ağacı ayrıca açılır: tablo, maket ve yakınlıklar onun gözünden kurulur. Evlilikle gelen birinin annesini, babasını ve kardeşlerini kartından ekledikçe onun ağacı da büyür.</p>
-    <ul class="soy-ay-liste" id="soy-ay-liste"></ul>
-    <label class="soy-ay-sec">Yeni anahtar kişi<select id="soy-ay-kim"></select></label>
-    <button type="button" class="btn primary" id="soy-ay-ver">Yetkilendir</button>
+    <h3 class="soy-ay-alt" id="soy-ay-renk-b">Renk</h3>
+    <div class="soy-ay-renk" id="soy-ay-renk" role="group" aria-labelledby="soy-ay-renk-b"></div>
+    <h3 class="soy-ay-alt" id="soy-ay-harita-b">Harita görünümü</h3>
+    <div class="soy-ay-secim" id="soy-ay-harita" role="group" aria-labelledby="soy-ay-harita-b"></div>
+    <h3 class="soy-ay-alt" id="soy-ay-hikaye-b">Hikâye anlatımı</h3>
+    <div class="soy-ay-secim" id="soy-ay-hikaye" role="group" aria-labelledby="soy-ay-hikaye-b"></div>
+    <h3 class="soy-ay-alt">Yedek</h3>
+    <p class="soy-h-not">Yedek dosyası belirlediğin parolayla şifrelenir; parolayı unutursan açılamaz.</p>
+    <div class="row soy-ay-yedek">
+      <button type="button" class="btn" id="sa-yedek">Yedek al</button>
+      <button type="button" class="btn" id="sa-yukle">Yedekten yükle</button>
+      <input type="file" id="sa-dosya" accept="application/json,.json" hidden>
+    </div>
+    <div class="stack soy-ay-rol" id="soy-ay-rol">
+      <h3 class="soy-ay-alt">Anahtar roller</h3>
+      <p class="soy-h-not">Anahtar rol verdiğin kişinin kendi ağacı ayrıca açılır: tablo, maket ve yakınlıklar onun gözünden kurulur. Evlilikle gelen birinin annesini, babasını ve kardeşlerini kartından ekledikçe onun ağacı da büyür.</p>
+      <ul class="soy-ay-liste" id="soy-ay-liste"></ul>
+      <label class="soy-ay-sec">Yeni anahtar kişi<select id="soy-ay-kim"></select></label>
+      <button type="button" class="btn primary" id="soy-ay-ver">Yetkilendir</button>
+    </div>
   </div>
 </dialog>
-<dialog id="dlg-soy-hikaye" class="sheet soy-form-sheet soy-hk-sheet" aria-labelledby="soy-hk-baslik">
-  <div class="stack">
-    <div class="sheet-head">
-      <h2 id="soy-hk-baslik">Şambayat’ın hikâyesi</h2>
-      <button type="button" class="icon-btn" data-close aria-label="Kapat"><svg class="i"><use href="#i-x"/></svg></button>
+<!-- Soyağacı · Şambayat’ın hikâyesi (0.2.0): tam boy pencere, sekiz durak, iki anlatım. "Sahne": her durak bir tablo
+     (sahne.js). "Harita": kabartma harita üstünde yollar (arazi.js). Hepsi kodla çizilir; indirilen görsel yoktur.
+     "Dinle" durağı cihazın yerel Türkçe sesiyle okur ve kendiliğinden sonraki durağa geçer. -->
+<dialog id="dlg-soy-hikaye" class="soy-hk-tam" aria-labelledby="soy-hk-baslik">
+  <div class="soy-hk-resim" id="soy-hk-resim">
+    <canvas id="soy-hk-tuval" aria-hidden="true"></canvas>
+    <span class="soy-hk-ates" id="soy-hk-ates" hidden></span>
+  </div>
+  <div class="soy-hk-ust">
+    <h2 id="soy-hk-baslik">Şambayat’ın hikâyesi</h2>
+    <div class="soy-hk-kip" role="group" aria-label="Anlatım">
+      <button type="button" id="soy-hk-k-sahne" aria-pressed="true">Sahne</button>
+      <button type="button" id="soy-hk-k-harita" aria-pressed="false">Harita</button>
     </div>
-    <div class="soy-hk-sahne" id="soy-hk-sahne"></div>
-    <ol class="soy-hk-noktalar" id="soy-hk-noktalar"></ol>
+    <button type="button" class="icon-btn" data-close aria-label="Kapat"><svg class="i"><use href="#i-x"/></svg></button>
+  </div>
+  <div class="soy-hk-alt" id="soy-hk-alt">
     <div class="soy-hk-yazi" id="soy-hk-yazi" aria-live="polite"></div>
+    <ol class="soy-hk-noktalar" id="soy-hk-noktalar"></ol>
     <div class="row between soy-hk-eylem">
       <button type="button" class="btn" id="soy-hk-geri">Geri</button>
-      <button type="button" class="btn" id="soy-hk-dinle">Dinle</button>
+      <button type="button" class="btn soy-hk-dinle" id="soy-hk-dinle" aria-pressed="false">Dinle</button>
       <button type="button" class="btn primary" id="soy-hk-ileri">İleri</button>
     </div>
   </div>
@@ -236,6 +263,8 @@
 </dialog>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script defer src="arazi.js"></script>
+<script defer src="sahne.js"></script>
 <script defer src="soy.js"></script>
 <script defer src="kabuk.js"></script>
 </body>
