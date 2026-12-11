@@ -144,3 +144,32 @@ dialog.soy-hk-tam::backdrop { background: rgba(6, 6, 14, .92); }
   .soy-hk-alt .soy-hk-yazi h3 { font-size: 1.2rem; }
   .soy-hk-alt .soy-hk-eylem .btn { min-width: 0; flex: 1; min-height: 42px; }
 }
+
+/* ---- eşitleme (0.3.0): Ayar'daki durum satırı ve damganın ışığı */
+.soy-ay-es-durum { margin: 0; padding: 9px 12px; border-radius: 12px; background: rgba(0, 0, 0, .06); color: #33261a; font: 600 .9rem/1.4 system-ui, "Segoe UI", sans-serif; }
+.soy-ay-es-durum.hata { background: #fde2df; color: #8f1d14; }
+.soy-ay-es { flex-wrap: wrap; }
+.soy-ay-es .btn { flex: 1 1 46%; }
+#sa-es-kimlik-goster { font-family: ui-monospace, Consolas, monospace; font-size: .82rem; }
+/* damga altın kalır; çevresi eşitken yeşil, eşitlenemeyince kırmızı yanıp söner */
+:root[data-saesit="ok"] .sa-damga { animation: sa-isik-ok 2.8s ease-in-out infinite; }
+:root[data-saesit="hata"] .sa-damga { animation: sa-isik-hata 1.5s ease-in-out infinite; }
+:root[data-saesit="ok"] .soy-damga { animation: sa-damga-ok 2.8s ease-in-out infinite; }
+:root[data-saesit="hata"] .soy-damga { animation: sa-damga-hata 1.5s ease-in-out infinite; }
+@keyframes sa-isik-ok {
+  0%, 100% { border-color: #f2c14e; box-shadow: 0 18px 40px rgba(0, 0, 0, .45), 0 0 0 9px rgba(242, 193, 78, .16); }
+  50% { border-color: #3ddc84; box-shadow: 0 18px 40px rgba(0, 0, 0, .45), 0 0 0 9px rgba(61, 220, 132, .4), 0 0 36px 8px rgba(61, 220, 132, .6); }
+}
+@keyframes sa-isik-hata {
+  0%, 100% { border-color: #f2c14e; box-shadow: 0 18px 40px rgba(0, 0, 0, .45), 0 0 0 9px rgba(242, 193, 78, .16); }
+  50% { border-color: #ff5a4d; box-shadow: 0 18px 40px rgba(0, 0, 0, .45), 0 0 0 9px rgba(255, 90, 77, .45), 0 0 36px 8px rgba(255, 90, 77, .65); }
+}
+@keyframes sa-damga-ok { 0%, 100% { filter: drop-shadow(0 0 6px rgba(255, 205, 96, .55)); } 50% { filter: drop-shadow(0 0 3px #3ddc84) drop-shadow(0 0 9px #3ddc84); } }
+@keyframes sa-damga-hata { 0%, 100% { filter: drop-shadow(0 0 6px rgba(255, 205, 96, .55)); } 50% { filter: drop-shadow(0 0 3px #ff5a4d) drop-shadow(0 0 9px #ff5a4d); } }
+@media (prefers-reduced-motion: reduce) {
+  :root[data-saesit] .sa-damga, :root[data-saesit] .soy-damga { animation: none; }
+  :root[data-saesit="ok"] .sa-damga { border-color: #3ddc84; }
+  :root[data-saesit="hata"] .sa-damga { border-color: #ff5a4d; }
+  :root[data-saesit="ok"] .soy-damga { filter: drop-shadow(0 0 5px #3ddc84); }
+  :root[data-saesit="hata"] .soy-damga { filter: drop-shadow(0 0 5px #ff5a4d); }
+}

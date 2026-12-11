@@ -3253,6 +3253,15 @@ window.AnahtarSoy = (() => {
   }
 
   function baslat(verilen) { api = verilen; }
+  /* eşitlemeyle öteki cihazdan kayıt geldiğinde ağaç yeniden kurulur; açık bir form ya da pencere varsa kapanması beklenir */
+  let tazeZ = 0;
+  function tazele() {
+    rozetYaz();
+    clearTimeout(tazeZ);
+    if (!$('dlg-soy').open) return;
+    if (document.querySelector('dialog[open]:not(#dlg-soy)')) { tazeZ = setTimeout(tazele, 1500); return; }
+    yenile();
+  }
   bagla();
-  return Object.freeze({ baslat, ac, temizle, rozet: rozetYaz });
+  return Object.freeze({ baslat, ac, temizle, rozet: rozetYaz, tazele });
 })();

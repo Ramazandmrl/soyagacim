@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://gist.githubusercontent.com; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#4c0c21">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -35,8 +35,8 @@
   <div class="sa-dugmeler">
     <button type="button" class="btn primary" id="sa-ac" data-soy-ac>Ağaca giriş</button>
   </div>
-  <p class="sa-not">Kayıtların yalnız bu cihazda durur ve şifreli saklanır; hiçbir sunucuya gönderilmez.</p>
-  <p class="sa-surum">Sürüm 0.2.0</p>
+  <p class="sa-not" id="sa-not">Kayıtların yalnız bu cihazda durur ve şifreli saklanır; hiçbir sunucuya gönderilmez.</p>
+  <p class="sa-surum">Sürüm 0.3.0</p>
   <span class="sa-kusak alt" aria-hidden="true"></span>
 </main>
 
@@ -208,6 +208,15 @@
       <button type="button" class="btn" id="sa-yukle">Yedekten yükle</button>
       <input type="file" id="sa-dosya" accept="application/json,.json" hidden>
     </div>
+    <h3 class="soy-ay-alt">Eşitleme</h3>
+    <p class="soy-h-not">Telefonda ve bilgisayarda aynı ağaç: bir cihazda yazdığın ötekine kendiliğinden gelir. Kayıtlar bu cihazda parolanla şifrelenir; yalnız şifreli kopya senin GitHub hesabındaki gizli bir dosyada durur.</p>
+    <p class="soy-ay-es-durum" id="sa-es-durum" aria-live="polite">Kapalı. Kayıtların yalnız bu cihazda duruyor.</p>
+    <div class="row soy-ay-yedek soy-ay-es">
+      <button type="button" class="btn primary" id="sa-es-kur">Eşitlemeyi kur</button>
+      <button type="button" class="btn primary" id="sa-es-simdi" hidden>Şimdi eşitle</button>
+      <button type="button" class="btn" id="sa-es-kimlik" hidden>Kimliği kopyala</button>
+      <button type="button" class="btn" id="sa-es-kapat" hidden>Eşitlemeyi kapat</button>
+    </div>
     <div class="stack soy-ay-rol" id="soy-ay-rol">
       <h3 class="soy-ay-alt">Anahtar roller</h3>
       <p class="soy-h-not">Anahtar rol verdiğin kişinin kendi ağacı ayrıca açılır: tablo, maket ve yakınlıklar onun gözünden kurulur. Evlilikle gelen birinin annesini, babasını ve kardeşlerini kartından ekledikçe onun ağacı da büyür.</p>
@@ -258,6 +267,37 @@
     <div class="row between">
       <button type="button" class="btn" data-close>Vazgeç</button>
       <button type="button" class="btn primary" id="sa-p-tamam">Yedeği indir</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Eşitleme kurulumu (0.3.0): GitHub anahtarı ve eşitleme parolası yalnız bu cihazda, şifreli saklanır.
+     İlk cihazda kimlik boş bırakılır (gizli dosya oluşturulur); öteki cihazlarda o kimlik yazılır. -->
+<dialog id="dlg-sa-esit" class="sheet soy-form-sheet" aria-labelledby="sa-es-baslik">
+  <div class="stack">
+    <div class="sheet-head">
+      <h2 id="sa-es-baslik">Eşitlemeyi kur</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Kapat"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="stack" id="sa-es-form">
+      <p class="soy-h-not">Üç şey gerekir: GitHub hesabından alınan bir anahtar (yalnız “gist” yetkili), senin belirlediğin bir eşitleme parolası ve ikinci cihazdan itibaren eşitleme kimliği. Parolayı bilmeyen kimse kayıtları açamaz; unutursan sen de açamazsın.</p>
+      <label>GitHub anahtarı (token)<input type="password" id="sa-es-token" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="255"></label>
+      <label>Eşitleme kimliği<input type="text" id="sa-es-kimlik-gir" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="İlk cihazda boş bırak"></label>
+      <label>Eşitleme parolası<input type="password" id="sa-es-p1" autocomplete="new-password" maxlength="64"></label>
+      <label id="sa-es-p2-satir">Eşitleme parolası (tekrar)<input type="password" id="sa-es-p2" autocomplete="new-password" maxlength="64"></label>
+      <p class="error" id="sa-es-hata" aria-live="assertive"></p>
+      <div class="row between">
+        <button type="button" class="btn" data-close>Vazgeç</button>
+        <button type="button" class="btn primary" id="sa-es-baglan">Bağlan</button>
+      </div>
+    </div>
+    <div class="stack" id="sa-es-sonuc" hidden>
+      <p class="soy-h-not" id="sa-es-sonuc-not" aria-live="polite"></p>
+      <label>Eşitleme kimliği<input type="text" id="sa-es-kimlik-goster" readonly></label>
+      <div class="row between">
+        <button type="button" class="btn" id="sa-es-kopya">Kimliği kopyala</button>
+        <button type="button" class="btn primary" data-close>Tamam</button>
+      </div>
     </div>
   </div>
 </dialog>

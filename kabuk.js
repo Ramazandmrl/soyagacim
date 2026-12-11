@@ -1,12 +1,14 @@
-/* Soy Ağacım · kabuk: bağımsız uygulamanın deposu ve açılışı.
-   Başka hiçbir uygulamaya ya da sunucuya bağlı değildir.
+/* Soy Ağacım · kabuk: bağımsız uygulamanın deposu, açılışı, yedeği ve isteğe bağlı eşitlemesi.
    Kayıtlar bu cihazda, IndexedDB içinde AES-GCM ile şifreli durur; şifreleme anahtarı cihazdan dışarı alınamaz
-   (extractable: false). Ağaç motoru (soy.js) kayıtlara yalnız aşağıdaki "api" üzerinden erişir. */
+   (extractable: false). Ağaç motoru (soy.js) kayıtlara yalnız aşağıdaki "api" üzerinden erişir.
+   Eşitleme kapalıyken hiçbir ağ isteği yapılmaz. Açılırsa kayıtlar bu cihazda eşitleme parolasıyla şifrelenir ve
+   yalnız şifreli kopya, kullanıcının kendi GitHub hesabındaki gizli bir dosyaya (gist) yazılır.
+   Başka hiçbir uygulamayla ortak depo ya da ortak dosya yoktur. */
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
   const DB_AD = 'soyagaci', DB_SURUM = 1, ON = 'hb-sy-';
-  let db = null, anahtar = null, E = [], hazir = false, tostZ = 0;
+  let db = null, anahtar = null, E = [], SIL = {}, hazir = false, tostZ = 0; // SIL: silinen kaydın kimliği → silinme zamanı (eşitleme için iz)
 
   // ---------------------------------------------------------------- depo
   const iste = (r) => new Promise((ok, hata) => { r.onsuccess = () => ok(r.result); r.onerror = () => hata(r.error); });
@@ -43,22 +45,41 @@
     for (const s of L) { try { sonuc.push(await coz(s)); } catch { /* bozuk kayıt atlanır */ } }
     return sonuc;
   }
+  /* küçük ayarlar (silinenlerin izi, eşitleme bağlantısı) da cihaz anahtarıyla şifreli durur */
+  async function ayarOku(ad) {
+    const s = await iste(db.transaction('ayar', 'readonly').objectStore('ayar').get(ad));
+    if (!s || !s.iv) return null;
+    try { return await coz(s); } catch { return null; }
+  }
+  async function ayarYaz(ad, nesne) {
+    const s = nesne == null ? null : await sifrele(nesne);
+    const t = db.transaction('ayar', 'readwrite'), d = t.objectStore('ayar');
+    if (s) d.put(s, ad); else d.delete(ad);
+    await bitti(t);
+  }
   const gecerli = (k) => !!k && typeof k.id === 'string' && k.id.startsWith(ON) && k.id.length < 80 && typeof k.notes === 'string' && k.notes.length < 400000;
-  async function topluYaz(liste) {
+  /* ham: eşitlemeyle öteki cihazdan gelen kayıt; değişme zamanı korunur ve yeniden gönderim tetiklenmez */
+  async function topluYaz(liste, ham) {
     if (!hazir) return 0;
     const yaz = [];
     let sira = 0;
     for (const k of liste) {
       if (!gecerli(k)) continue;
-      const kayit = { id: k.id, title: String(k.title || ''), notes: k.notes, updatedAt: Date.now() + sira++ };
+      const kayit = { id: k.id, title: String(k.title || ''), notes: k.notes, updatedAt: ham && k.updatedAt > 0 ? k.updatedAt : Date.now() + sira++ };
       yaz.push([kayit, await sifrele(kayit)]);
     }
     if (!yaz.length) return 0;
     const t = db.transaction('kayit', 'readwrite'), d = t.objectStore('kayit');
     for (const [kayit, s] of yaz) d.put({ id: kayit.id, iv: s.iv, veri: s.veri });
     await bitti(t);
-    for (const [kayit] of yaz) E = E.filter((x) => x.id !== kayit.id).concat(kayit);
+    let izDegisti = false;
+    for (const [kayit] of yaz) {
+      E = E.filter((x) => x.id !== kayit.id).concat(kayit);
+      if (SIL[kayit.id]) { delete SIL[kayit.id]; izDegisti = true; }
+    }
+    if (izDegisti) await ayarYaz('silinen', SIL);
     evCiz();
+    if (!ham) esitPlanla();
     return yaz.length;
   }
   async function sil(id) {
@@ -67,7 +88,10 @@
     t.objectStore('kayit').delete(id);
     await bitti(t);
     E = E.filter((x) => x.id !== id);
+    SIL[id] = Date.now(); // iz kalır: öteki cihaz bu kişiyi geri getirmesin
+    await ayarYaz('silinen', SIL);
     evCiz();
+    esitPlanla();
   }
 
   // ---------------------------------------------------------------- bildirim
@@ -88,13 +112,13 @@
     if (window.AnahtarSoy) window.AnahtarSoy.rozet();
   }
   /* Yedek dosyası parolayla şifrelenir: PBKDF2-SHA256 (310 000 tur) → AES-GCM 256.
-     Aynı biçimi başka bir cihazdan ya da eski bir kaynaktan gelen taşıma dosyası da kullanır. */
+     Aynı biçimi başka bir cihazdan ya da eski bir kaynaktan gelen taşıma dosyası ve eşitleme dosyası da kullanır. */
   const TUR = 310000;
   const b64 = (buf) => { const a = new Uint8Array(buf); let s = ''; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); };
   const b64Coz = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   async function parolaAnahtari(parola, tuz, is) {
     const ham = await crypto.subtle.importKey('raw', new TextEncoder().encode(parola), 'PBKDF2', false, ['deriveKey']);
-    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: tuz, iterations: TUR, hash: 'SHA-256' }, ham, { name: 'AES-GCM', length: 256 }, false, [is]);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: tuz, iterations: TUR, hash: 'SHA-256' }, ham, { name: 'AES-GCM', length: 256 }, false, [].concat(is));
   }
   let bekleyen = null; // { kip: 'yedek' } ya da { kip: 'yukle', dosya: çözülecek içerik }
   function parolaSor(durum) {
@@ -163,6 +187,249 @@
     } catch { bildir('Dosya okunamadı.'); }
   }
 
+  // ---------------------------------------------------------------- eşitleme (isteğe bağlı)
+  /* Yöntem: bütün kayıtlar tek bir zarfa konur, eşitleme parolasından türetilen anahtarla (yedekle aynı biçim)
+     şifrelenir ve kullanıcının GitHub hesabındaki gizli bir gist'te tek dosya olarak durur. Her cihaz önce uzaktaki
+     kopyayı okur, kayıt kayıt birleştirir (en son değişen kazanır; silinenler iz bırakır), fark varsa geri yazar.
+     GitHub anahtarı (token) bu cihazda, cihaz anahtarıyla şifreli saklanır; hiçbir yere yazdırılmaz. */
+  const GH = 'https://api.github.com', DOSYA = 'soyagacim-esit.json', BEKLE = 2500;
+  const ES = { acik: false, token: '', gist: '', tuz: '', anahtar: null, son: 0, surum: '', hata: '', calisiyor: false, tekrar: false, z: 0, bakis: 0 };
+  const rast = (n) => crypto.getRandomValues(new Uint8Array(n));
+  const girisTemiz = (e) => {
+    if (!e || typeof e.id !== 'string' || !e.id.startsWith(ON) || e.id.length >= 80) return null;
+    const z = Number(e.updatedAt) > 0 ? Number(e.updatedAt) : 0;
+    if (e.silindi === 1) return { id: e.id, silindi: 1, updatedAt: z };
+    return gecerli(e) ? { id: e.id, title: String(e.title || ''), notes: e.notes, updatedAt: z } : null;
+  };
+  const yerelGiris = (id) => { const k = E.find((x) => x.id === id); return k ? { id: k.id, title: k.title, notes: k.notes, updatedAt: k.updatedAt || 0 } : (SIL[id] ? { id, silindi: 1, updatedAt: SIL[id] } : null); };
+  const yerelListe = () => { const var_ = new Set(E.map((k) => k.id)); return E.map((k) => yerelGiris(k.id)).concat(Object.keys(SIL).filter((id) => !var_.has(id)).map((id) => ({ id, silindi: 1, updatedAt: SIL[id] }))); };
+  const dizi = (e) => JSON.stringify(e.silindi ? [e.id, 1, e.updatedAt] : [e.id, 0, e.updatedAt, e.title, e.notes]);
+  /* en son değişen kazanır; zamanlar eşitse iki cihaz da aynı sonuca varır */
+  const sec = (x, y) => (x.updatedAt !== y.updatedAt ? (y.updatedAt > x.updatedAt ? y : x) : (dizi(y) > dizi(x) ? y : x));
+  function birlestir(A, B) {
+    const m = new Map();
+    for (const e of A) m.set(e.id, e);
+    for (const e of B) { const c = m.get(e.id); m.set(e.id, c ? sec(c, e) : e); }
+    return [...m.values()];
+  }
+  const duz = (L) => JSON.stringify(L.map(dizi).sort());
+  async function gh(yol, token, { method = 'GET', body } = {}) {
+    let y;
+    try {
+      y = await fetch(GH + yol, {
+        method, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
+        headers: { Accept: 'application/vnd.github+json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } catch { throw new Error('GitHub’a ulaşılamadı. İnternet bağlantını kontrol et.'); }
+    if (!y.ok) {
+      if (y.status === 401) throw new Error('GitHub anahtarı geçersiz ya da süresi dolmuş.');
+      if (y.status === 404) throw new Error('Eşitleme dosyası bulunamadı (kimlik yanlış ya da anahtar ona erişemiyor).');
+      if (y.status === 403 || y.status === 429) throw new Error('GitHub isteği geri çevirdi (anahtarın yetkisi ya da istek sınırı).');
+      throw new Error('GitHub hatası: ' + y.status);
+    }
+    return y.json();
+  }
+  async function uzakOku(gist, token) {
+    const g = await gh('/gists/' + gist, token), f = g.files && g.files[DOSYA];
+    if (!f) return null;
+    let metin = f.content;
+    if (f.truncated) { // büyük dosyanın tamamı ayrı adresten okunur
+      if (!/^https:\/\/gist\.githubusercontent\.com\//.test(String(f.raw_url))) throw new Error('Eşitleme dosyası okunamadı.');
+      let r;
+      try { r = await fetch(f.raw_url, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); } catch { throw new Error('GitHub’a ulaşılamadı. İnternet bağlantını kontrol et.'); }
+      if (!r.ok) throw new Error('Eşitleme dosyası indirilemedi: ' + r.status);
+      metin = await r.text();
+    }
+    let v;
+    try { v = JSON.parse(metin); } catch { throw new Error('GitHub’daki eşitleme dosyası bozuk.'); }
+    if (!v || v.uygulama !== 'soyagaci' || v.sifreli !== 1 || typeof v.tuz !== 'string' || typeof v.iv !== 'string' || typeof v.veri !== 'string') throw new Error('Bu dosya Soy Ağacım’a ait değil.');
+    return v;
+  }
+  const uzakOlustur = async (zarf, token) => (await gh('/gists', token, { method: 'POST', body: { description: 'Soy Ağacım: şifreli eşitleme dosyası (elle düzenleme)', public: false, files: { [DOSYA]: { content: JSON.stringify(zarf) } } } })).id;
+  const uzakYaz = (gist, zarf, token) => gh('/gists/' + gist, token, { method: 'PATCH', body: { files: { [DOSYA]: { content: JSON.stringify(zarf) } } } });
+  const kimlikAyikla = (s) => { const m = String(s || '').trim().match(/([0-9a-f]{20,64})\/?(?:[?#].*)?$/i); return m ? m[1].toLowerCase() : ''; };
+  async function zarfYap(liste) {
+    const iv = rast(12), veri = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, ES.anahtar, new TextEncoder().encode(JSON.stringify({ kayitlar: liste })));
+    return { uygulama: 'soyagaci', bicim: 2, sifreli: 1, esit: 1, tur: `PBKDF2-SHA256-${TUR}/AES-GCM-256`, tarih: new Date().toISOString(), tuz: ES.tuz, iv: b64(iv), veri: b64(veri) };
+  }
+  async function zarfAc(v, k) {
+    const ic = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64Coz(v.iv) }, k, b64Coz(v.veri))));
+    return (ic && Array.isArray(ic.kayitlar) ? ic.kayitlar : []).map(girisTemiz).filter(Boolean);
+  }
+  /* uzaktan gelenlerden yereldekinden yeni olanlar cihaza işlenir; ekranda değişen kayıt sayısı döner */
+  async function yereleUygula(U) {
+    const yazL = [], silL = [];
+    for (const u of U) {
+      const simdi = yerelGiris(u.id);
+      if (simdi && sec(simdi, u) === simdi) continue;
+      (u.silindi ? silL : yazL).push(u);
+    }
+    let n = 0;
+    if (yazL.length) n += await topluYaz(yazL, true);
+    if (silL.length) {
+      const ids = new Set(silL.map((u) => u.id)), var_ = E.filter((x) => ids.has(x.id));
+      if (var_.length) {
+        const t = db.transaction('kayit', 'readwrite'), d = t.objectStore('kayit');
+        for (const k of var_) d.delete(k.id);
+        await bitti(t);
+        E = E.filter((x) => !ids.has(x.id));
+        n += var_.length;
+      }
+      for (const u of silL) SIL[u.id] = u.updatedAt;
+      await ayarYaz('silinen', SIL);
+      evCiz();
+    }
+    return n;
+  }
+  async function esitKaydet() {
+    if (ES.acik) await ayarYaz('esit', { token: ES.token, gist: ES.gist, tuz: ES.tuz, son: ES.son, surum: ES.surum });
+  }
+  async function esitAnahtarYaz(k) {
+    const t = db.transaction('ayar', 'readwrite'), d = t.objectStore('ayar');
+    if (k) d.put(k, 'esit-anahtar'); else d.delete('esit-anahtar');
+    await bitti(t);
+  }
+  /** Uzaktaki kopyayla birleştirir, gerekirse yükler. Hata yazısı ya da null döner. arka: sessiz denetim. */
+  async function esitle({ sessiz = true, arka = false } = {}) {
+    if (!hazir || !ES.acik) return null;
+    if (ES.calisiyor) { ES.tekrar = true; return null; }
+    ES.calisiyor = true;
+    if (!arka) esitCiz();
+    try {
+      const uzak = await uzakOku(ES.gist, ES.token);
+      let U = null, degisen = 0;
+      if (uzak) {
+        if (uzak.tuz !== ES.tuz) throw new Error('Eşitleme parolası başka bir cihazda değişmiş. Eşitlemeyi kapatıp yeniden bağlan.');
+        try { U = await zarfAc(uzak, ES.anahtar); } catch { throw new Error('GitHub’daki kopya açılamadı (dosya bozulmuş olabilir).'); }
+        degisen = await yereleUygula(U);
+      }
+      if (!ES.acik) return null; // bu sırada kapatıldıysa yazılmaz
+      const M = U ? birlestir(yerelListe(), U) : yerelListe();
+      if (!U || duz(M) !== duz(U)) await uzakYaz(ES.gist, await zarfYap(M), ES.token); // uzakta eksik ya da eski bir şey varsa yüklenir
+      ES.son = Date.now(); ES.hata = '';
+      await esitKaydet();
+      if (degisen && window.AnahtarSoy && window.AnahtarSoy.tazele) window.AnahtarSoy.tazele();
+      return null;
+    } catch (e) {
+      ES.hata = (e && e.message) || 'Eşitlenemedi.';
+      if (!sessiz) bildir(ES.hata, 4600);
+      return ES.hata;
+    } finally {
+      ES.calisiyor = false;
+      esitCiz();
+      if (ES.tekrar) { ES.tekrar = false; esitPlanla(); }
+    }
+  }
+  function esitPlanla() {
+    clearTimeout(ES.z);
+    if (ES.acik) ES.z = setTimeout(() => esitle(), BEKLE);
+  }
+  /* öteki cihazda yazılan kısa sürede gelsin: uygulama açıkken dakikada bir (ve ekrana dönünce) yalnız dosyanın
+     son sürüm numarasına bakılır; değişmişse eşitlenir */
+  async function uzakBak() {
+    if (!hazir || !ES.acik || ES.calisiyor || document.visibilityState !== 'visible' || navigator.onLine === false) return;
+    if (Date.now() - ES.bakis < 15000) return;
+    ES.bakis = Date.now();
+    if (ES.hata) { await esitle({ arka: true }); return; } // son deneme başarısızsa gönderilmemiş değişiklik olabilir: yeniden denenir
+    try {
+      const g = await gh(`/gists/${ES.gist}/commits?per_page=1`, ES.token), s = Array.isArray(g) && g[0] ? String(g[0].version || '') : '';
+      if (!s || s === ES.surum) return;
+      if (!(await esitle({ arka: true })) && ES.acik) { ES.surum = s; await esitKaydet(); }
+    } catch { /* bir sonraki turda yine denenir */ }
+  }
+  const iki = (n) => String(n).padStart(2, '0');
+  const zamanYaz = (ms) => { const d = new Date(ms); return `${iki(d.getDate())}.${iki(d.getMonth() + 1)}.${d.getFullYear()} ${iki(d.getHours())}:${iki(d.getMinutes())}`; };
+  /* durum: Ayar'daki satır, ana ekrandaki not ve damganın ışığı (eşit: yeşil, eşitlenemedi: kırmızı) */
+  function esitCiz() {
+    const durum = !ES.acik ? '' : ES.calisiyor ? 'is' : ES.hata ? 'hata' : 'ok', kok = document.documentElement;
+    if (durum) kok.dataset.saesit = durum; else delete kok.dataset.saesit;
+    $('sa-es-durum').textContent = !ES.acik ? 'Kapalı. Kayıtların yalnız bu cihazda duruyor.'
+      : durum === 'is' ? 'Eşitleniyor…'
+        : durum === 'hata' ? `Eşitlenemedi: ${ES.hata}`
+          : `Açık. Son eşitleme: ${ES.son ? zamanYaz(ES.son) : 'henüz yok'}.`;
+    $('sa-es-durum').classList.toggle('hata', durum === 'hata');
+    $('sa-es-kur').hidden = ES.acik;
+    for (const id of ['sa-es-simdi', 'sa-es-kimlik', 'sa-es-kapat']) $(id).hidden = !ES.acik;
+    $('sa-es-simdi').disabled = ES.calisiyor;
+    $('sa-not').textContent = ES.acik
+      ? 'Kayıtların bu cihazda şifreli durur. Eşitleme açık: parolanla şifrelenmiş bir kopyası GitHub hesabındaki gizli dosyada tutulur.'
+      : 'Kayıtların yalnız bu cihazda durur ve şifreli saklanır; hiçbir sunucuya gönderilmez.';
+  }
+  function esitKurAc() {
+    if (!hazir) return;
+    for (const id of ['sa-es-token', 'sa-es-kimlik-gir', 'sa-es-p1', 'sa-es-p2']) $(id).value = '';
+    $('sa-es-hata').textContent = '';
+    $('sa-es-form').hidden = false; $('sa-es-sonuc').hidden = true;
+    $('sa-es-p2-satir').hidden = false;
+    if (!$('dlg-sa-esit').open) $('dlg-sa-esit').showModal();
+  }
+  async function esitBaglan() {
+    if (!hazir || ES.acik) return;
+    const hata = $('sa-es-hata'), d = $('sa-es-baglan'), token = $('sa-es-token').value.trim(), yazi = $('sa-es-kimlik-gir').value.trim(), p1 = $('sa-es-p1').value;
+    const kimlik = yazi ? kimlikAyikla(yazi) : '';
+    hata.textContent = '';
+    if (!token) { hata.textContent = 'GitHub anahtarını yapıştır.'; return; }
+    if (yazi && !kimlik) { hata.textContent = 'Eşitleme kimliği tanınmadı. Öteki cihazdaki kimliği olduğu gibi yapıştır.'; return; }
+    if (!kimlik) {
+      if (p1.length < 10) { hata.textContent = 'Eşitleme parolası en az 10 karakter olmalı.'; return; }
+      if (p1 !== $('sa-es-p2').value) { hata.textContent = 'İki parola aynı değil.'; return; }
+    } else if (!p1) { hata.textContent = 'Eşitleme parolasını yaz.'; return; }
+    d.disabled = true; d.textContent = 'Bağlanıyor…';
+    try {
+      if (kimlik) { // başka cihazda kurulmuş eşitlemeye katıl: bu cihazdaki kayıtlar silinmez, uzaktakiyle birleşir
+        const uzak = await uzakOku(kimlik, token);
+        if (!uzak) throw new Error('Bu kimlikte eşitleme dosyası yok.');
+        const k = await parolaAnahtari(p1, b64Coz(uzak.tuz), ['encrypt', 'decrypt']);
+        try { await zarfAc(uzak, k); } catch { throw new Error('Eşitleme parolası yanlış.'); }
+        Object.assign(ES, { acik: true, token, gist: kimlik, tuz: uzak.tuz, anahtar: k, son: 0, surum: '', hata: '' });
+      } else { // ilk cihaz: gizli dosya oluşturulur
+        const tuz = rast(16);
+        Object.assign(ES, { tuz: b64(tuz), anahtar: await parolaAnahtari(p1, tuz, ['encrypt', 'decrypt']) });
+        const yeni = await uzakOlustur(await zarfYap(yerelListe()), token);
+        Object.assign(ES, { acik: true, token, gist: String(yeni), son: Date.now(), surum: '', hata: '' });
+      }
+      await esitAnahtarYaz(ES.anahtar);
+      await esitKaydet();
+      for (const id of ['sa-es-token', 'sa-es-p1', 'sa-es-p2']) $(id).value = '';
+      if (kimlik) await esitle();
+      $('sa-es-form').hidden = true; $('sa-es-sonuc').hidden = false;
+      $('sa-es-kimlik-goster').value = ES.gist;
+      $('sa-es-sonuc-not').textContent = ES.hata ? `Bağlandı ama ilk eşitleme tamamlanamadı: ${ES.hata}` : kimlik ? 'Bu cihaz bağlandı; kayıtlar birleştirildi.' : 'Eşitleme açıldı. Öteki cihazında Ayar > Eşitlemeyi kur’a gir; aynı GitHub anahtarını, aşağıdaki kimliği ve aynı parolayı yaz.';
+    } catch (e) {
+      if (!ES.acik) Object.assign(ES, { token: '', gist: '', tuz: '', anahtar: null });
+      hata.textContent = (e && e.message) || 'Bağlanılamadı.';
+    }
+    d.disabled = false; d.textContent = 'Bağlan';
+    esitCiz();
+  }
+  async function kimlikKopyala() {
+    if (!ES.acik) return;
+    try { await navigator.clipboard.writeText(ES.gist); bildir('Eşitleme kimliği kopyalandı.'); }
+    catch { bildir(`Kopyalanamadı. Kimlik: ${ES.gist}`, 9000); }
+  }
+  let kapatZ = 0;
+  async function esitKapat() {
+    const d = $('sa-es-kapat');
+    if (!ES.acik) return;
+    if (!d.dataset.onay) { // yanlışlıkla dokunmaya karşı ikinci dokunuş istenir
+      d.dataset.onay = '1'; d.textContent = 'Kapatmak için yeniden dokun';
+      clearTimeout(kapatZ); kapatZ = setTimeout(() => { delete d.dataset.onay; d.textContent = 'Eşitlemeyi kapat'; }, 4000);
+      return;
+    }
+    clearTimeout(kapatZ); delete d.dataset.onay; d.textContent = 'Eşitlemeyi kapat';
+    clearTimeout(ES.z);
+    Object.assign(ES, { acik: false, token: '', gist: '', tuz: '', anahtar: null, son: 0, surum: '', hata: '', tekrar: false });
+    try { await ayarYaz('esit', null); await esitAnahtarYaz(null); } catch { /* bir sonraki açılışta yine kapalı görünür */ }
+    esitCiz();
+    bildir('Eşitleme bu cihazda kapatıldı. GitHub’daki şifreli kopya silinmedi.', 4600);
+  }
+  async function esitYukle() {
+    SIL = (await ayarOku('silinen')) || {};
+    const a = await ayarOku('esit'), k = await iste(db.transaction('ayar', 'readonly').objectStore('ayar').get('esit-anahtar'));
+    if (a && k && typeof a.token === 'string' && a.token && kimlikAyikla(a.gist) && typeof a.tuz === 'string') Object.assign(ES, { acik: true, token: a.token, gist: kimlikAyikla(a.gist), tuz: a.tuz, anahtar: k, son: Number(a.son) || 0, surum: String(a.surum || '') });
+  }
+
   // ---------------------------------------------------------------- açılış
   async function basla() {
     document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
@@ -172,10 +439,19 @@
     $('sa-p-tamam').addEventListener('click', parolaTamam);
     $('sa-p1').addEventListener('keydown', (e) => { if (e.key === 'Enter' && bekleyen && bekleyen.kip === 'yukle') parolaTamam(); });
     $('dlg-sa-parola').addEventListener('close', () => { parolaTemizle(); bekleyen = null; });
+    $('sa-es-kur').addEventListener('click', esitKurAc);
+    $('sa-es-baglan').addEventListener('click', esitBaglan);
+    $('sa-es-kimlik-gir').addEventListener('input', () => { $('sa-es-p2-satir').hidden = !!$('sa-es-kimlik-gir').value.trim(); });
+    $('sa-es-simdi').addEventListener('click', async () => { if (!(await esitle({ sessiz: false })) && ES.acik) bildir('Eşitlendi.'); });
+    $('sa-es-kimlik').addEventListener('click', kimlikKopyala);
+    $('sa-es-kopya').addEventListener('click', kimlikKopyala);
+    $('sa-es-kapat').addEventListener('click', esitKapat);
+    $('dlg-sa-esit').addEventListener('close', () => { for (const id of ['sa-es-token', 'sa-es-kimlik-gir', 'sa-es-p1', 'sa-es-p2', 'sa-es-kimlik-goster']) $(id).value = ''; $('sa-es-hata').textContent = ''; });
     try {
       db = await dbAc();
       anahtar = await anahtarAl();
       E = await hepsiniOku();
+      await esitYukle();
       hazir = true;
     } catch {
       $('sa-durum').textContent = 'Bu tarayıcıda kayıt deposu açılamadı. Gizli sekmede olabilirsin.';
@@ -185,12 +461,18 @@
     window.AnahtarSoy.baslat(Object.freeze({
       acik: () => hazir,
       kayitlar: () => (hazir ? E.slice() : []),
-      topluYaz,
-      sil,
+      topluYaz: (liste) => topluYaz(liste),
+      sil: (id) => sil(id),
       bildir,
       dokun: () => {},
     }));
     evCiz(); // açılışta yalnız "Ağaca giriş" görünür; ağaç o düğmeyle açılır
+    esitCiz();
+    /* eşitleme açıksa: açılışta, dakikada bir ve ekrana dönünce uzaktaki kopyaya bakılır (kapalıyken hiçbiri ağa çıkmaz) */
+    esitle();
+    setInterval(uzakBak, 60000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') uzakBak(); });
+    window.addEventListener('online', esitPlanla);
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', basla); else basla();
