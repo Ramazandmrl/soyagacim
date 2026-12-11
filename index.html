@@ -36,7 +36,7 @@
     <button type="button" class="btn primary" id="sa-ac" data-soy-ac>Ağaca giriş</button>
   </div>
   <p class="sa-not" id="sa-not">Kayıtların yalnız bu cihazda durur ve şifreli saklanır; hiçbir sunucuya gönderilmez.</p>
-  <p class="sa-surum">Sürüm 0.3.0</p>
+  <p class="sa-surum">Sürüm 0.4.0</p>
   <span class="sa-kusak alt" aria-hidden="true"></span>
 </main>
 
@@ -128,9 +128,10 @@
     <!-- v46: yaşadığı yer iki ayrı alan; il adları listeden de seçilebilir -->
     <div class="soy-iki">
       <label>Yaşadığı il<input type="text" id="soy-f-il" list="soy-iller" autocomplete="off" autocapitalize="words" maxlength="40" placeholder="Örnek: İzmir"></label>
-      <label>İlçe<input type="text" id="soy-f-ilce" autocomplete="off" autocapitalize="words" maxlength="40" placeholder="Örnek: Bornova"></label>
+      <label>İlçe<input type="text" id="soy-f-ilce" list="soy-ilceler" autocomplete="off" autocapitalize="words" maxlength="40" placeholder="Örnek: Bornova"></label>
     </div>
     <datalist id="soy-iller"></datalist>
+    <datalist id="soy-ilceler"></datalist>
     <div class="soy-iki">
       <label>Mesleği<input type="text" id="soy-f-is" autocomplete="off" maxlength="60"></label>
       <label>Vefat tarihi (varsa)<input type="text" id="soy-f-vt" autocomplete="off" inputmode="numeric" placeholder="gg.aa.yyyy ya da yalnız yıl" maxlength="10"></label>
@@ -149,6 +150,23 @@
       <button type="submit" class="btn primary" id="soy-kaydet">Kaydet</button>
     </div>
   </form>
+</dialog>
+<!-- Soyağacı · Kişiyi sil (0.4.0): kişi kartındaki "Kişiyi sil" açar. Yalnız o kişi ya da ağaca yalnız onun üzerinden
+     bağlı olanlarla birlikte silinir; silinen Ayar > Geçmiş'ten geri getirilir. -->
+<dialog id="dlg-soy-sil" class="sheet soy-form-sheet soy-sil-sheet" aria-labelledby="soy-sil-baslik">
+  <div class="stack">
+    <div class="sheet-head">
+      <h2 id="soy-sil-baslik">Kişi silinsin mi?</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Kapat"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <p class="soy-h-not" id="soy-sil-not"></p>
+    <div class="soy-sil-bagli" id="soy-sil-bagli" hidden></div>
+    <p class="error" id="soy-sil-hata" aria-live="assertive"></p>
+    <button type="button" class="btn danger" id="soy-sil-tek">Evet, sil</button>
+    <button type="button" class="btn danger" id="soy-sil-hepsi" hidden></button>
+    <button type="button" class="btn" data-close>Vazgeç</button>
+    <p class="soy-h-not soy-sil-geri">Yanlışlıkla silersen: Ayar › Geçmiş › Geri al.</p>
+  </div>
 </dialog>
 <!-- Soyağacı · Hızlı giriş (v47): üç kısa adım; doğum tarihi, yer, not gibi ayrıntılar sonra kişinin kartından doldurulur -->
 <dialog id="dlg-soy-hizli" class="sheet soy-form-sheet soy-hizli-sheet" aria-labelledby="soy-h-baslik">
@@ -208,6 +226,11 @@
       <button type="button" class="btn" id="sa-yukle">Yedekten yükle</button>
       <input type="file" id="sa-dosya" accept="application/json,.json" hidden>
     </div>
+    <h3 class="soy-ay-alt">Geçmiş</h3>
+    <p class="soy-h-not">Her kayıttan ve silmeden önce ağacın o anki hâli burada saklanır (son 30 değişiklik, yalnız bu cihazda). Yanlış bir kayıt ya da silme olursa öncesine dönebilirsin.</p>
+    <p class="soy-ay-es-durum" id="sa-gc-bos">Henüz değişiklik yok.</p>
+    <ol class="sa-gc-liste" id="sa-gc-liste"></ol>
+    <button type="button" class="btn" id="sa-gc-tum" hidden>Daha eskileri göster</button>
     <h3 class="soy-ay-alt">Eşitleme</h3>
     <p class="soy-h-not">Telefonda ve bilgisayarda aynı ağaç: bir cihazda yazdığın ötekine kendiliğinden gelir. Kayıtlar bu cihazda parolanla şifrelenir; yalnız şifreli kopya senin GitHub hesabındaki gizli bir dosyada durur.</p>
     <p class="soy-ay-es-durum" id="sa-es-durum" aria-live="polite">Kapalı. Kayıtların yalnız bu cihazda duruyor.</p>

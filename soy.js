@@ -990,6 +990,7 @@ window.AnahtarSoy = (() => {
     if (SS) SS.getVoices(); // ses listesi ilk istekte boş gelebilir: önceden istenir
     for (const id of ['soy-f-dt', 'soy-f-vt']) { $(id).addEventListener('input', () => tarihBicimle($(id), false)); $(id).addEventListener('blur', () => tarihBicimle($(id), true)); }
     $('soy-iller').replaceChildren(...YERLER.filter((y) => !y.ilce).map((y) => y.ad).sort((a, b) => a.localeCompare(b, 'tr')).map((ad) => { const o = el('option'); o.value = ad; return o; }));
+    $('soy-f-il').addEventListener('input', ilceListele);
     gorunumBagla();
     ayarBagla();
     $('soy-herkes').addEventListener('click', () => listeAc(!$('soy-liste').classList.contains('acik')));
@@ -1033,6 +1034,8 @@ window.AnahtarSoy = (() => {
     $('soy-foto-dosya').addEventListener('change', fotoSecildi);
     $('soy-foto-sil').addEventListener('click', () => { form.f = ''; fotoGoster(); });
     $('soy-sil').addEventListener('click', silIste);
+    $('soy-sil-tek').addEventListener('click', () => silYap(false));
+    $('soy-sil-hepsi').addEventListener('click', () => silYap(true));
     for (const d of document.querySelectorAll('[data-soy-ac]')) d.addEventListener('click', ac);
   }
 
@@ -1333,7 +1336,96 @@ window.AnahtarSoy = (() => {
   const ILLER = 'Adana:35.32:37|Adıyaman:38.28:37.76|Afyonkarahisar:30.54:38.76:afyon|Ağrı:43.05:39.72|Aksaray:34.03:38.37|Amasya:35.83:40.65|Ankara:32.85:39.93|Antalya:30.7:36.89|Ardahan:42.7:41.11|Artvin:41.82:41.18|Aydın:27.84:37.85|Balıkesir:27.89:39.65|Bartın:32.34:41.64|Batman:41.13:37.88|Bayburt:40.23:40.26|Bilecik:29.98:40.14|Bingöl:40.5:38.88|Bitlis:42.11:38.4|Bolu:31.61:40.73|Burdur:30.29:37.72|Bursa:29.06:40.19|Çanakkale:26.41:40.15|Çankırı:33.62:40.6|Çorum:34.95:40.55|Denizli:29.09:37.78|Diyarbakır:40.23:37.91|Düzce:31.16:40.84|Edirne:26.56:41.68|Elazığ:39.22:38.68|Erzincan:39.49:39.75|Erzurum:41.27:39.9|Eskişehir:30.52:39.78|Gaziantep:37.38:37.07:antep|Giresun:38.39:40.91|Gümüşhane:39.48:40.46|Hakkari:43.74:37.57|Hatay:36.16:36.2:antakya|Iğdır:44.04:39.92|Isparta:30.55:37.76|İstanbul:28.98:41.01|İzmir:27.14:38.42|Kahramanmaraş:36.93:37.58:maras|Karabük:32.62:41.2|Karaman:33.22:37.18|Kars:43.1:40.6|Kastamonu:33.78:41.38|Kayseri:35.49:38.73|Kırıkkale:33.51:39.85|Kırklareli:27.23:41.73|Kırşehir:34.16:39.15|Kilis:37.12:36.72|Kocaeli:29.92:40.77:izmit|Konya:32.48:37.87|Kütahya:29.98:39.42|Malatya:38.31:38.35|Manisa:27.43:38.61|Mardin:40.74:37.31|Mersin:34.63:36.8:icel|Muğla:28.36:37.22|Muş:41.49:38.74|Nevşehir:34.71:38.62|Niğde:34.68:37.97|Ordu:37.88:40.98|Osmaniye:36.25:37.07|Rize:40.52:41.02|Sakarya:30.4:40.78:adapazari|Samsun:36.33:41.29|Siirt:41.94:37.93|Sinop:35.15:42.03|Sivas:37.02:39.75|Şanlıurfa:38.79:37.16:urfa|Şırnak:42.46:37.52|Tekirdağ:27.51:40.98|Tokat:36.55:40.31|Trabzon:39.72:41|Tunceli:39.55:39.11|Uşak:29.41:38.68|Van:43.38:38.49|Yalova:29.27:40.65|Yozgat:34.81:39.82|Zonguldak:31.79:41.45';
   const duz = (s) => (s || '').toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/[âá]/g, 'a').replace(/î/g, 'i').replace(/û/g, 'u').replace(/[^a-z0-9]+/g, ' ').trim();
   const yerOku = (s, ilce) => s.split('|').map((x) => { const [ad, lon, lat, ...takma] = x.split(':'); return { ad, lon: +lon, lat: +lat, ilce, anahtar: [duz(ad), ...takma] }; });
+  /* 0.4.0: öteki illerin ilçeleri (il=ilçe:boylam:enlem|…; yaklaşık ilçe merkezleri, elle yazıldı; ölçü için değil, yön içindir).
+     Listede olmayan ilçe yazılırsa kişi ilin merkezinde görünür. */
+  const ILCE_T = 'Adana=Aladağ:35.4:37.55|Ceyhan:35.81:37.03|Çukurova:35.25:37.05|Feke:35.91:37.82|İmamoğlu:35.66:37.26|Karaisalı:35.06:37.26|Karataş:35.38:36.57|Kozan:35.82:37.45|Pozantı:34.87:37.43|Saimbeyli:36.09:37.99|Sarıçam:35.42:37.04|Seyhan:35.3:36.98|Tufanbeyli:36.22:38.26|Yumurtalık:35.79:36.77|Yüreğir:35.36:36.98'
+    + ';Afyonkarahisar=Başmakçı:30.01:37.9|Bayat:30.92:38.98|Bolvadin:31.05:38.71|Çay:31.03:38.59|Çobanlar:30.78:38.7|Dazkırı:29.86:37.92|Dinar:30.17:38.07|Emirdağ:31.15:39.02|Evciler:29.89:38.04|Hocalar:29.97:38.58|İhsaniye:30.41:39.03|İscehisar:30.75:38.86|Kızılören:30.15:38.26|Sandıklı:30.27:38.46|Sinanpaşa:30.24:38.74|Sultandağı:31.24:38.53|Şuhut:30.55:38.53'
+    + ';Ağrı=Diyadin:43.68:39.54|Doğubayazıt:44.08:39.55:dogubeyazit|Eleşkirt:42.67:39.8|Hamur:42.99:39.61|Patnos:42.86:39.23|Taşlıçay:43.37:39.63|Tutak:42.78:39.54'
+    + ';Aksaray=Ağaçören:33.87:38.87|Eskil:33.41:38.4|Gülağaç:34.35:38.4|Güzelyurt:34.37:38.28|Ortaköy:34.04:38.74|Sarıyahşi:33.84:38.98|Sultanhanı:33.55:38.25'
+    + ';Amasya=Göynücek:35.52:40.4|Gümüşhacıköy:35.21:40.87|Hamamözü:35.02:40.78|Merzifon:35.46:40.87|Suluova:35.65:40.83|Taşova:36.32:40.76'
+    + ';Ankara=Akyurt:33.09:40.13|Altındağ:32.88:39.96|Ayaş:32.33:40.02|Bala:33.12:39.55|Beypazarı:31.92:40.17|Çamlıdere:32.47:40.49|Çankaya:32.86:39.9|Çubuk:33.03:40.24|Elmadağ:33.23:39.92|Etimesgut:32.67:39.95|Evren:33.81:39.02|Gölbaşı:32.8:39.79|Güdül:32.24:40.21|Haymana:32.5:39.43|Kahramankazan:32.68:40.23:kazan|Kalecik:33.41:40.1|Keçiören:32.86:40|Kızılcahamam:32.65:40.47|Mamak:32.92:39.93|Nallıhan:31.35:40.19|Polatlı:32.15:39.58|Pursaklar:32.9:40.04|Sincan:32.58:39.97|Şereflikoçhisar:33.54:38.94:serefli kochisar|Yenimahalle:32.81:39.97'
+    + ';Antalya=Akseki:31.79:37.05|Aksu:30.84:36.95|Alanya:32:36.54|Demre:29.98:36.24|Döşemealtı:30.6:37.02|Elmalı:29.92:36.74|Finike:30.15:36.3|Gazipaşa:32.31:36.27|Gündoğmuş:31.99:36.81|İbradı:31.6:37.1|Kaş:29.64:36.2|Kemer:30.56:36.6|Kepez:30.72:36.94|Konyaaltı:30.63:36.87|Korkuteli:30.2:37.06|Kumluca:30.29:36.37|Manavgat:31.44:36.79|Muratpaşa:30.72:36.89|Serik:31.1:36.92'
+    + ';Ardahan=Çıldır:43.13:41.13|Damal:42.84:41.34|Göle:42.61:40.79|Hanak:42.84:41.23|Posof:42.73:41.51'
+    + ';Artvin=Ardanuç:42.06:41.13|Arhavi:41.31:41.35|Borçka:41.68:41.36|Hopa:41.43:41.39|Kemalpaşa:41.52:41.48|Murgul:41.56:41.28|Şavşat:42.36:41.24|Yusufeli:41.54:40.82'
+    + ';Aydın=Bozdoğan:28.31:37.67|Buharkent:28.74:37.96|Çine:28.06:37.61|Didim:27.27:37.38|Efeler:27.84:37.85|Germencik:27.6:37.87|İncirliova:27.72:37.85|Karacasu:28.6:37.73|Karpuzlu:27.83:37.56|Koçarlı:27.7:37.76|Köşk:28.05:37.85|Kuşadası:27.26:37.86|Kuyucak:28.46:37.91|Nazilli:28.32:37.91|Söke:27.41:37.75|Sultanhisar:28.16:37.89|Yenipazar:28.2:37.83'
+    + ';Balıkesir=Altıeylül:27.88:39.64|Ayvalık:26.69:39.32|Balya:27.58:39.75|Bandırma:27.98:40.35|Bigadiç:28.13:39.39|Burhaniye:26.97:39.5|Dursunbey:28.63:39.59|Edremit:27.02:39.6|Erdek:27.79:40.4|Gömeç:26.84:39.39|Gönen:27.65:40.1|Havran:27.1:39.56|İvrindi:27.49:39.58|Karesi:27.89:39.66|Kepsut:28.15:39.69|Manyas:27.97:40.05|Marmara:27.55:40.59|Savaştepe:27.65:39.38|Sındırgı:28.18:39.24|Susurluk:28.16:39.91'
+    + ';Bartın=Amasra:32.39:41.75|Kurucaşile:32.72:41.84|Ulus:32.64:41.59'
+    + ';Batman=Beşiri:41.29:37.92|Gercüş:41.38:37.57|Hasankeyf:41.41:37.71|Kozluk:41.49:38.19|Sason:41.42:38.33'
+    + ';Bayburt=Aydıntepe:40.14:40.38|Demirözü:39.89:40.16'
+    + ';Bilecik=Bozüyük:30.04:39.91|Gölpazarı:30.32:40.28|İnhisar:30.38:40.05|Osmaneli:30.02:40.36|Pazaryeri:29.9:39.99|Söğüt:30.18:40.02|Yenipazar:30.52:40.18'
+    + ';Bingöl=Adaklı:40.48:39.23|Genç:40.56:38.75|Karlıova:41.01:39.3|Kiğı:40.35:39.31|Solhan:41.05:38.97|Yayladere:40.07:39.23|Yedisu:40.55:39.43'
+    + ';Bitlis=Adilcevaz:42.73:38.8|Ahlat:42.49:38.75|Güroymak:42.02:38.58|Hizan:42.43:38.23|Mutki:41.92:38.41|Tatvan:42.28:38.5'
+    + ';Bolu=Dörtdivan:32.06:40.72|Gerede:32.19:40.8|Göynük:30.78:40.4|Kıbrıscık:31.85:40.41|Mengen:32.08:40.94|Mudurnu:31.21:40.47|Seben:31.57:40.41|Yeniçağa:32.03:40.77'
+    + ';Burdur=Ağlasun:30.53:37.65|Altınyayla:29.55:37|Bucak:30.59:37.46|Çavdır:29.69:37.16|Çeltikçi:30.48:37.53|Gölhisar:29.51:37.14|Karamanlı:29.82:37.37|Kemer:30.06:37.35|Tefenni:29.78:37.31|Yeşilova:29.76:37.51'
+    + ';Bursa=Büyükorhan:28.89:39.77|Gemlik:29.16:40.43|Gürsu:29.19:40.22|Harmancık:29.15:39.68|İnegöl:29.51:40.08|İznik:29.72:40.43|Karacabey:28.36:40.22|Keles:29.23:39.91|Kestel:29.21:40.2|Mudanya:28.88:40.38|Mustafakemalpaşa:28.41:40.04:mustafa kemalpasa|Nilüfer:28.99:40.21|Orhaneli:28.99:39.9|Orhangazi:29.31:40.49|Osmangazi:29.05:40.2|Yenişehir:29.65:40.26|Yıldırım:29.09:40.19'
+    + ';Çanakkale=Ayvacık:26.4:39.6|Bayramiç:26.61:39.81|Biga:27.24:40.23|Bozcaada:26.07:39.83|Çan:27.05:40.03|Eceabat:26.36:40.18|Ezine:26.34:39.79|Gelibolu:26.67:40.41|Gökçeada:25.9:40.2|Lapseki:26.69:40.34|Yenice:27.26:39.93'
+    + ';Çankırı=Atkaracalar:33.07:40.82|Bayramören:33.2:40.94|Çerkeş:32.89:40.81|Eldivan:33.5:40.53|Ilgaz:33.63:40.92|Kızılırmak:33.71:40.35|Korgun:33.52:40.73|Kurşunlu:33.26:40.84|Orta:33.11:40.62|Şabanözü:33.28:40.48|Yapraklı:33.78:40.76'
+    + ';Çorum=Alaca:34.84:40.17|Bayat:34.26:40.65|Boğazkale:34.61:40.02|Dodurga:34.81:40.85|İskilip:34.47:40.74|Kargı:34.49:41.13|Laçin:34.89:40.77|Mecitözü:35.29:40.52|Oğuzlar:34.7:40.77|Ortaköy:35.25:40.27|Osmancık:34.8:40.97|Sungurlu:34.37:40.17|Uğurludağ:34.45:40.44'
+    + ';Denizli=Acıpayam:29.35:37.42|Babadağ:28.86:37.81|Baklan:29.61:38|Bekilli:29.42:38.23|Beyağaç:28.89:37.23|Bozkurt:29.61:37.82|Buldan:28.83:38.04|Çal:29.4:38.08|Çameli:29.34:37.07|Çardak:29.67:37.82|Çivril:29.74:38.3|Güney:29.07:38.15|Honaz:29.27:37.76|Kale:28.84:37.44|Merkezefendi:29.07:37.8|Pamukkale:29.11:37.78|Sarayköy:28.93:37.92|Serinhisar:29.27:37.58|Tavas:29.07:37.57'
+    + ';Diyarbakır=Bağlar:40.19:37.91|Bismil:40.66:37.85|Çermik:39.45:38.14|Çınar:40.41:37.72|Çüngüş:39.29:38.21|Dicle:40.07:38.37|Eğil:40.08:38.26|Ergani:39.76:38.27|Hani:40.4:38.41|Hazro:40.78:38.26|Kayapınar:40.16:37.94|Kocaköy:40.5:38.29|Kulp:41.01:38.5|Lice:40.65:38.46|Silvan:41.01:38.14|Sur:40.24:37.91|Yenişehir:40.21:37.93'
+    + ';Düzce=Akçakoca:31.17:41.09|Cumayeri:30.95:40.87|Çilimli:31.05:40.89|Gölyaka:31:40.78|Gümüşova:30.94:40.85|Kaynaşlı:31.31:40.77|Yığılca:31.45:40.96'
+    + ';Edirne=Enez:26.08:40.72|Havsa:26.82:41.55|İpsala:26.38:40.92|Keşan:26.63:40.86|Lalapaşa:26.73:41.84|Meriç:26.42:41.19|Süloğlu:26.91:41.77|Uzunköprü:26.69:41.27'
+    + ';Elazığ=Ağın:38.72:38.94|Alacakaya:39.86:38.46|Arıcak:40.13:38.56|Baskil:38.82:38.57|Karakoçan:40.04:38.95|Keban:38.75:38.8|Kovancılar:39.86:38.72|Maden:39.68:38.39|Palu:39.93:38.69|Sivrice:39.31:38.45'
+    + ';Erzincan=Çayırlı:40.04:39.8|İliç:38.56:39.45|Kemah:39.03:39.6|Kemaliye:38.49:39.26|Otlukbeli:40.02:39.97|Refahiye:38.77:39.9|Tercan:40.39:39.78|Üzümlü:39.7:39.71'
+    + ';Erzurum=Aşkale:40.69:39.92|Aziziye:41.1:39.95|Çat:41.03:39.61|Hınıs:41.7:39.36|Horasan:42.17:40.04|İspir:41:40.48|Karaçoban:42.11:39.35|Karayazı:42.14:39.7|Köprüköy:41.87:39.97|Narman:41.87:40.35|Oltu:41.99:40.55|Olur:42.13:40.82|Palandöken:41.28:39.87|Pasinler:41.68:39.98|Pazaryolu:40.77:40.41|Şenkaya:42.35:40.56|Tekman:41.51:39.64|Tortum:41.55:40.3|Uzundere:41.55:40.53|Yakutiye:41.27:39.91'
+    + ';Eskişehir=Alpu:30.96:39.77|Beylikova:31.21:39.69|Çifteler:31.04:39.38|Günyüzü:31.81:39.38|Han:30.86:39.16|İnönü:30.14:39.82|Mahmudiye:30.99:39.5|Mihalgazi:30.58:40.03|Mihalıççık:31.5:39.86|Odunpazarı:30.52:39.76|Sarıcakaya:30.62:40.04|Seyitgazi:30.69:39.44|Sivrihisar:31.54:39.45|Tepebaşı:30.5:39.79'
+    + ';Gaziantep=Araban:37.69:37.42|İslahiye:36.63:37.03|Karkamış:37.99:36.83|Nizip:37.79:37.01|Nurdağı:36.74:37.18|Oğuzeli:37.51:36.96|Şahinbey:37.38:37.06|Şehitkamil:37.37:37.08|Yavuzeli:37.57:37.32'
+    + ';Giresun=Alucra:38.76:40.32|Bulancak:38.23:40.94|Çamoluk:38.73:40.13|Çanakçı:39.01:40.92|Dereli:38.45:40.74|Doğankent:38.92:40.81|Espiye:38.71:40.95|Eynesil:39.14:41.06|Görele:39:41.03|Güce:38.8:40.89|Keşap:38.52:40.92|Piraziz:38.13:40.95|Şebinkarahisar:38.42:40.29:sebin karahisar|Tirebolu:38.81:41.01|Yağlıdere:38.63:40.86'
+    + ';Gümüşhane=Kelkit:39.43:40.13|Köse:39.65:40.21|Kürtün:39.09:40.69|Şiran:39.12:40.19|Torul:39.29:40.56'
+    + ';Hakkari=Çukurca:43.61:37.25|Derecik:44.33:37.07|Şemdinli:44.57:37.3|Yüksekova:44.28:37.57'
+    + ';Hatay=Altınözü:36.25:36.11|Antakya:36.16:36.2|Arsuz:35.89:36.41|Belen:36.19:36.49|Defne:36.15:36.19|Dörtyol:36.22:36.84|Erzin:36.2:36.95|Hassa:36.52:36.8|İskenderun:36.17:36.59|Kırıkhan:36.36:36.5|Kumlu:36.37:36.37|Payas:36.21:36.76|Reyhanlı:36.57:36.27|Samandağ:35.98:36.08|Yayladağı:36.06:35.9'
+    + ';Iğdır=Aralık:44.52:39.87|Karakoyunlu:43.63:39.87|Tuzluca:43.66:40.05'
+    + ';Isparta=Aksu:31.07:37.8|Atabey:30.64:37.95|Eğirdir:30.85:37.87|Gelendost:31.01:38.12|Gönen:30.51:37.96|Keçiborlu:30.3:37.94|Senirkent:30.55:38.1|Sütçüler:30.98:37.49|Şarkikaraağaç:31.37:38.08:sarki karaagac|Uluborlu:30.45:38.08|Yalvaç:31.18:38.3|Yenişarbademli:31.39:37.71'
+    + ';İstanbul=Adalar:29.13:40.87|Arnavutköy:28.74:41.18|Ataşehir:29.12:40.98|Avcılar:28.72:40.98|Bağcılar:28.86:41.04|Bahçelievler:28.86:41|Bakırköy:28.87:40.98|Başakşehir:28.8:41.09|Bayrampaşa:28.9:41.04|Beşiktaş:29.01:41.04|Beykoz:29.1:41.13|Beylikdüzü:28.64:41|Beyoğlu:28.98:41.04|Büyükçekmece:28.58:41.02|Çatalca:28.46:41.14|Çekmeköy:29.18:41.03|Esenler:28.88:41.04|Esenyurt:28.67:41.03|Eyüpsultan:28.93:41.05:eyup|Fatih:28.95:41.02|Gaziosmanpaşa:28.91:41.06|Güngören:28.88:41.02|Kadıköy:29.03:40.99|Kağıthane:28.97:41.08|Kartal:29.19:40.89|Küçükçekmece:28.78:41|Maltepe:29.13:40.93|Pendik:29.23:40.88|Sancaktepe:29.23:41|Sarıyer:29.06:41.17|Silivri:28.25:41.07|Sultanbeyli:29.26:40.96|Sultangazi:28.87:41.11|Şile:29.61:41.18|Şişli:28.99:41.06|Tuzla:29.3:40.82|Ümraniye:29.12:41.02|Üsküdar:29.02:41.02|Zeytinburnu:28.9:40.99'
+    + ';İzmir=Aliağa:26.97:38.8|Balçova:27.05:38.39|Bayındır:27.65:38.22|Bayraklı:27.16:38.46|Bergama:27.18:39.12|Beydağ:28.21:38.08|Bornova:27.22:38.47|Buca:27.18:38.39|Çeşme:26.3:38.32|Çiğli:27.07:38.49|Dikili:26.89:39.07|Foça:26.76:38.67|Gaziemir:27.13:38.32|Güzelbahçe:26.89:38.37|Karabağlar:27.12:38.37|Karaburun:26.52:38.64|Karşıyaka:27.11:38.46|Kemalpaşa:27.42:38.43|Kınık:27.38:39.09|Kiraz:28.2:38.23|Konak:27.13:38.42|Menderes:27.13:38.25|Menemen:27.07:38.61|Narlıdere:27:38.39|Ödemiş:27.97:38.23|Seferihisar:26.84:38.2|Selçuk:27.37:37.95|Tire:27.73:38.09|Torbalı:27.36:38.16|Urla:26.76:38.32'
+    + ';Kahramanmaraş=Afşin:36.92:38.25|Andırın:36.35:37.58|Çağlayancerit:37.29:37.75|Dulkadiroğlu:36.95:37.57|Ekinözü:37.19:38.06|Elbistan:37.19:38.21|Göksun:36.5:38.02|Nurhak:37.44:37.97|Onikişubat:36.9:37.59:oniki subat:12 subat|Pazarcık:37.3:37.49|Türkoğlu:36.85:37.38'
+    + ';Karabük=Eflani:32.96:41.42|Eskipazar:32.53:40.94|Ovacık:32.92:41.08|Safranbolu:32.69:41.25|Yenice:32.33:41.2'
+    + ';Karaman=Ayrancı:33.69:37.36|Başyayla:32.68:36.75|Ermenek:32.89:36.64|Kazımkarabekir:32.96:37.23:kazim karabekir|Sarıveliler:32.62:36.7'
+    + ';Kars=Akyaka:43.63:40.74|Arpaçay:43.33:40.85|Digor:43.41:40.37|Kağızman:43.13:40.15|Sarıkamış:42.59:40.33|Selim:42.8:40.46|Susuz:43.13:40.78'
+    + ';Kastamonu=Abana:34.01:41.98|Ağlı:33.55:41.69|Araç:33.33:41.24|Azdavay:33.3:41.64|Bozkurt:34.01:41.96|Cide:33:41.89|Çatalzeytin:34.22:41.95|Daday:33.47:41.48|Devrekani:33.84:41.6|Doğanyurt:33.46:42|Hanönü:34.47:41.63|İhsangazi:33.56:41.2|İnebolu:33.76:41.97|Küre:33.71:41.81|Pınarbaşı:33.11:41.6|Seydiler:33.72:41.62|Şenpazar:33.23:41.81|Taşköprü:34.21:41.51|Tosya:34.04:41.02'
+    + ';Kayseri=Akkışla:36.17:39|Bünyan:35.86:38.85|Develi:35.49:38.39|Felahiye:35.57:39.09|Hacılar:35.45:38.65|İncesu:35.18:38.62|Kocasinan:35.47:38.74|Melikgazi:35.52:38.72|Özvatan:35.69:39.11|Pınarbaşı:36.39:38.72|Sarıoğlan:35.97:39.08|Sarız:36.5:38.48|Talas:35.55:38.69|Tomarza:35.8:38.45|Yahyalı:35.36:38.1|Yeşilhisar:35.09:38.35'
+    + ';Kırıkkale=Bahşılı:33.44:39.81|Balışeyh:33.72:39.91|Çelebi:33.52:39.47|Delice:34.03:39.95|Karakeçili:33.38:39.59|Keskin:33.61:39.67|Sulakyurt:33.72:40.16|Yahşihan:33.45:39.85'
+    + ';Kırklareli=Babaeski:27.09:41.43|Demirköy:27.77:41.82|Kofçaz:27.16:41.95|Lüleburgaz:27.36:41.4|Pehlivanköy:26.92:41.35|Pınarhisar:27.52:41.62|Vize:27.77:41.57'
+    + ';Kırşehir=Akçakent:34.09:39.62|Akpınar:33.97:39.45|Boztepe:34.26:39.27|Çiçekdağı:34.41:39.61|Kaman:33.72:39.36|Mucur:34.38:39.06'
+    + ';Kilis=Elbeyli:37.47:36.67|Musabeyli:36.92:36.89|Polateli:37.14:36.84'
+    + ';Kocaeli=Başiskele:29.94:40.71|Çayırova:29.37:40.82|Darıca:29.37:40.77|Derince:29.82:40.76|Dilovası:29.54:40.78|Gebze:29.43:40.8|Gölcük:29.83:40.72|İzmit:29.94:40.77|Kandıra:30.15:41.07|Karamürsel:29.62:40.69|Kartepe:30.03:40.75|Körfez:29.74:40.76'
+    + ';Konya=Ahırlı:32.12:37.24|Akören:32.37:37.45|Akşehir:31.42:38.36|Altınekin:32.87:38.31|Beyşehir:31.72:37.68|Bozkır:32.25:37.19|Cihanbeyli:32.92:38.66|Çeltik:31.79:39.02|Çumra:32.77:37.57|Derbent:32.02:38.01|Derebucak:31.51:37.39|Doğanhisar:31.68:38.15|Emirgazi:33.84:37.9|Ereğli:34.05:37.51|Güneysınır:32.72:37.27|Hadim:32.46:36.99|Halkapınar:34.19:37.43|Hüyük:31.6:37.95|Ilgın:31.91:38.28|Kadınhanı:32.21:38.24|Karapınar:33.55:37.72|Karatay:32.52:37.87|Kulu:33.08:39.09|Meram:32.44:37.84|Sarayönü:32.41:38.26|Selçuklu:32.49:37.93|Seydişehir:31.85:37.42|Taşkent:32.49:36.92|Tuzlukçu:31.63:38.48|Yalıhüyük:32.08:37.3|Yunak:31.73:38.82'
+    + ';Kütahya=Altıntaş:30.11:39.06|Aslanapa:29.87:39.22|Çavdarhisar:29.62:39.2|Domaniç:29.61:39.8|Dumlupınar:29.98:38.85|Emet:29.26:39.34|Gediz:29.4:39.04|Hisarcık:29.23:39.25|Pazarlar:29.13:39|Simav:28.98:39.09|Şaphane:29.22:39.03|Tavşanlı:29.5:39.54'
+    + ';Malatya=Akçadağ:37.97:38.34|Arapgir:38.49:39.04|Arguvan:38.26:38.78|Battalgazi:38.42:38.42|Darende:37.51:38.55|Doğanşehir:37.88:38.1|Doğanyol:39.04:38.31|Hekimhan:37.93:38.82|Kale:38.76:38.4|Kuluncak:37.66:38.88|Pütürge:38.87:38.2|Yazıhan:38.18:38.59|Yeşilyurt:38.25:38.3'
+    + ';Manisa=Ahmetli:27.94:38.52|Akhisar:27.84:38.92|Alaşehir:28.52:38.35|Demirci:28.66:39.05|Gölmarmara:27.91:38.71|Gördes:28.29:38.93|Kırkağaç:27.67:39.11|Köprübaşı:28.4:38.75|Kula:28.65:38.55|Salihli:28.14:38.48|Sarıgöl:28.7:38.24|Saruhanlı:27.57:38.73|Selendi:28.87:38.74|Soma:27.61:39.19|Şehzadeler:27.43:38.61|Turgutlu:27.7:38.5|Yunusemre:27.4:38.62'
+    + ';Mardin=Artuklu:40.74:37.31|Dargeçit:41.72:37.55|Derik:40.27:37.36|Kızıltepe:40.59:37.19|Mazıdağı:40.49:37.48|Midyat:41.37:37.42|Nusaybin:41.22:37.07|Ömerli:40.95:37.4|Savur:40.89:37.54|Yeşilli:40.82:37.34'
+    + ';Mersin=Akdeniz:34.64:36.81|Anamur:32.83:36.08|Aydıncık:33.32:36.14|Bozyazı:32.96:36.11|Çamlıyayla:34.6:37.17|Erdemli:34.31:36.61|Gülnar:33.41:36.34|Mezitli:34.52:36.75|Mut:33.44:36.64|Silifke:33.93:36.38|Tarsus:34.89:36.92|Toroslar:34.61:36.83|Yenişehir:34.58:36.79'
+    + ';Muğla=Bodrum:27.43:37.03|Dalaman:28.8:36.77|Datça:27.69:36.73|Fethiye:29.12:36.62|Kavaklıdere:28.37:37.44|Köyceğiz:28.69:36.97|Marmaris:28.27:36.85|Menteşe:28.36:37.22|Milas:27.78:37.32|Ortaca:28.77:36.84|Seydikemer:29.35:36.64|Ula:28.42:37.1|Yatağan:28.14:37.34'
+    + ';Muş=Bulanık:42.27:39.09|Hasköy:41.69:38.68|Korkut:41.78:38.74|Malazgirt:42.54:39.14|Varto:41.45:39.17'
+    + ';Nevşehir=Acıgöl:34.51:38.55|Avanos:34.85:38.72|Derinkuyu:34.73:38.37|Gülşehir:34.62:38.75|Hacıbektaş:34.56:38.94|Kozaklı:34.85:39.22|Ürgüp:34.91:38.63'
+    + ';Niğde=Altunhisar:34.37:38|Bor:34.56:37.89|Çamardı:34.99:37.83|Çiftlik:34.48:38.17|Ulukışla:34.48:37.55'
+    + ';Ordu=Akkuş:37.02:40.79|Altınordu:37.88:40.98|Aybastı:37.4:40.69|Çamaş:37.53:40.9|Çatalpınar:37.45:40.88|Çaybaşı:37.1:41.02|Fatsa:37.5:41.03|Gölköy:37.62:40.69|Gülyalı:38.05:40.97|Gürgentepe:37.6:40.79|İkizce:37.08:41.05|Kabadüz:37.89:40.86|Kabataş:37.45:40.75|Korgan:37.35:40.83|Kumru:37.26:40.87|Mesudiye:37.77:40.46|Perşembe:37.77:41.07|Ulubey:37.76:40.87|Ünye:37.29:41.13'
+    + ';Osmaniye=Bahçe:36.58:37.2|Düziçi:36.45:37.24|Hasanbeyli:36.55:37.13|Kadirli:36.1:37.37|Sumbas:36.03:37.45|Toprakkale:36.15:37.07'
+    + ';Rize=Ardeşen:40.99:41.19|Çamlıhemşin:41:41.05|Çayeli:40.73:41.09|Derepazarı:40.43:41.02|Fındıklı:41.14:41.27|Güneysu:40.61:40.98|Hemşin:40.9:41.05|İkizdere:40.56:40.78|İyidere:40.36:41.01|Kalkandere:40.44:40.93|Pazar:40.88:41.18'
+    + ';Sakarya=Adapazarı:30.4:40.78|Akyazı:30.63:40.69|Arifiye:30.36:40.71|Erenler:30.42:40.75|Ferizli:30.49:40.94|Geyve:30.29:40.51|Hendek:30.75:40.8|Karapürçek:30.54:40.64|Karasu:30.69:41.1|Kaynarca:30.31:41.03|Kocaali:30.85:41.05|Pamukova:30.17:40.51|Sapanca:30.27:40.69|Serdivan:30.36:40.77|Söğütlü:30.47:40.9|Taraklı:30.49:40.4'
+    + ';Samsun=Alaçam:35.6:41.61|Asarcık:36.23:41.03|Atakum:36.28:41.33|Ayvacık:36.63:40.99|Bafra:35.91:41.57|Canik:36.36:41.26|Çarşamba:36.73:41.2|Havza:35.67:40.97|İlkadım:36.33:41.29|Kavak:36.04:41.08|Ladik:35.89:40.91|Ondokuzmayıs:36.08:41.49:ondokuz mayis:19 mayis|Salıpazarı:36.83:41.08|Tekkeköy:36.46:41.21|Terme:36.97:41.21|Vezirköprü:35.45:41.14|Yakakent:35.53:41.63'
+    + ';Siirt=Baykan:41.78:38.16|Eruh:42.18:37.75|Kurtalan:41.7:37.93|Pervari:42.55:37.93|Şirvan:42.03:38.06|Tillo:42.01:37.95'
+    + ';Sinop=Ayancık:34.59:41.95|Boyabat:34.77:41.47|Dikmen:35.27:41.65|Durağan:35.05:41.42|Erfelek:34.91:41.88|Gerze:35.2:41.8|Saraydüzü:34.85:41.33|Türkeli:34.34:41.95'
+    + ';Sivas=Akıncılar:38.35:40.07|Altınyayla:36.75:39.27|Divriği:38.12:39.37|Doğanşar:37.53:40.21|Gemerek:36.07:39.18|Gölova:38.61:40.06|Gürün:37.27:38.72|Hafik:37.39:39.86|İmranlı:38.11:39.88|Kangal:37.39:39.23|Koyulhisar:37.83:40.3|Suşehri:38.09:40.16|Şarkışla:36.41:39.35|Ulaş:37.04:39.44|Yıldızeli:36.6:39.87|Zara:37.75:39.9'
+    + ';Şanlıurfa=Akçakale:38.95:36.71|Birecik:37.98:37.02|Bozova:38.53:37.36|Ceylanpınar:40.03:36.85|Eyyübiye:38.8:37.13|Halfeti:37.87:37.25|Haliliye:38.8:37.16|Harran:39.03:36.87|Hilvan:38.95:37.59|Karaköprü:38.79:37.21|Siverek:39.33:37.75|Suruç:38.43:36.98|Viranşehir:39.76:37.23'
+    + ';Şırnak=Beytüşşebap:43.17:37.57|Cizre:42.19:37.33|Güçlükonak:41.92:37.47|İdil:41.89:37.34|Silopi:42.47:37.25|Uludere:42.85:37.44'
+    + ';Tekirdağ=Çerkezköy:28:41.29|Çorlu:27.8:41.16|Ergene:27.72:41.19|Hayrabolu:27.1:41.21|Kapaklı:27.98:41.33|Malkara:26.9:40.89|Marmaraereğlisi:27.96:40.97:marmara ereglisi|Muratlı:27.5:41.17|Saray:27.92:41.44|Süleymanpaşa:27.51:40.98|Şarköy:27.1:40.61'
+    + ';Tokat=Almus:36.9:40.38|Artova:36.3:40.11|Başçiftlik:37.17:40.55|Erbaa:36.57:40.67|Niksar:36.95:40.59|Pazar:36.28:40.28|Reşadiye:37.34:40.39|Sulusaray:36.08:40|Turhal:36.08:40.39|Yeşilyurt:36.24:40|Zile:35.89:40.3'
+    + ';Trabzon=Akçaabat:39.57:41.02|Araklı:40.06:40.94|Arsin:39.93:40.95|Beşikdüzü:39.23:41.05|Çarşıbaşı:39.38:41.08|Çaykara:40.24:40.75|Dernekpazarı:40.26:40.8|Düzköy:39.42:40.87|Hayrat:40.37:40.89|Köprübaşı:40.12:40.81|Maçka:39.61:40.82|Of:40.27:40.95|Ortahisar:39.72:41|Sürmene:40.12:40.91|Şalpazarı:39.19:40.94|Tonya:39.29:40.89|Vakfıkebir:39.28:41.05|Yomra:39.86:40.95'
+    + ';Tunceli=Çemişgezek:38.91:39.06|Hozat:39.22:39.11|Mazgirt:39.6:39.02|Nazımiye:39.83:39.18|Ovacık:39.21:39.36|Pertek:39.32:38.87|Pülümür:39.9:39.49'
+    + ';Uşak=Banaz:29.75:38.74|Eşme:28.97:38.4|Karahallı:29.53:38.32|Sivaslı:29.68:38.5|Ulubey:29.29:38.42'
+    + ';Van=Bahçesaray:42.81:38.13|Başkale:44.02:38.05|Çaldıran:43.91:39.14|Çatak:43.06:38.01|Edremit:43.26:38.42|Erciş:43.36:39.03|Gevaş:43.11:38.3|Gürpınar:43.41:38.33|İpekyolu:43.38:38.5|Muradiye:43.77:38.99|Özalp:43.99:38.66|Saray:44.16:38.65|Tuşba:43.35:38.55'
+    + ';Yalova=Altınova:29.51:40.7|Armutlu:28.83:40.52|Çınarcık:29.12:40.64|Çiftlikköy:29.32:40.66|Termal:29.17:40.61'
+    + ';Yozgat=Akdağmadeni:35.88:39.66|Aydıncık:35.29:40.13|Boğazlıyan:35.25:39.19|Çandır:35.52:39.24|Çayıralan:35.64:39.3|Çekerek:35.5:40.07|Kadışehri:35.79:39.99|Saraykent:35.51:39.69|Sarıkaya:35.38:39.49|Sorgun:35.19:39.81|Şefaatli:34.75:39.5|Yenifakılı:35:39.21|Yerköy:34.47:39.64'
+    + ';Zonguldak=Alaplı:31.39:41.18|Çaycuma:32.07:41.43|Devrek:31.96:41.22|Ereğli:31.42:41.28|Gökçebey:32.14:41.31|Kilimli:31.84:41.49|Kozlu:31.75:41.43';
   const YERLER = [...yerOku(ILCELER, true), ...yerOku(ILLER, false)], KOK = 0, IL_ADIYAMAN = YERLER.findIndex((y) => !y.ilce && y.anahtar[0] === 'adiyaman');
+  const ILCE_IL = new Map(); // il sırası → o ilin ilçelerinin YERLER içindeki sıraları
+  for (let i = 0; i < IL_ADIYAMAN && YERLER[i].ilce; i++) { YERLER[i].il = 'Adıyaman'; YERLER[i].ilI = IL_ADIYAMAN; }
+  for (const parca of ILCE_T.split(';')) {
+    const [ilAd, liste] = parca.split('='), ilI = YERLER.findIndex((y) => !y.ilce && y.ad === ilAd);
+    if (ilI >= 0) for (const y of yerOku(liste, true)) { y.il = ilAd; y.ilI = ilI; YERLER.push(y); }
+  }
+  YERLER.forEach((y, i) => { if (y.ilce) { const a = ILCE_IL.get(y.ilI); if (a) a.push(i); else ILCE_IL.set(y.ilI, [i]); } });
   const DIS = { ad: 'Harita dışı', lon: 26.5, lat: 42.3 };
   /* yedi coğrafi bölge ve illeri; her bölgenin kendi rengi var */
   const BOLGE_AD = ['Marmara', 'Ege', 'Akdeniz', 'İç Anadolu', 'Karadeniz', 'Doğu Anadolu', 'Güneydoğu Anadolu'];
@@ -1345,25 +1437,42 @@ window.AnahtarSoy = (() => {
   const GOL = [['Van Gölü', 42.95, 38.65, 0.55, 0.3], ['Tuz Gölü', 33.4, 38.75, 0.2, 0.3], ['Atatürk Barajı', 38.55, 37.5, 0.32, 0.09], ['Keban Barajı', 38.95, 38.8, 0.24, 0.08], ['Beyşehir', 31.5, 37.75, 0.11, 0.2], ['Eğirdir', 30.87, 38.05, 0.06, 0.2], ['İznik', 29.52, 40.43, 0.16, 0.06]];
   const DAG = [['Nemrut', 38.74, 37.98], ['Ağrı', 44.3, 39.7], ['Erciyes', 35.45, 38.53], ['Uludağ', 29.22, 40.07], ['Kaçkar', 41.16, 40.83], ['Süphan', 42.83, 38.92], ['Hasan Dağı', 34.17, 38.13]];
   /* yazılan yerden haritadaki yer: null = boş, −1 = bulunamadı. Birden çok il geçiyorsa sonuncusu (adres sonu) alınır. */
-  function yerBul(metin) {
-    const t = ' ' + duz(metin) + ' ';
-    if (t.length < 3) return null;
-    let il = -1, ilK = -1, ilce = -1;
-    YERLER.forEach((y, i) => {
-      for (const a of y.anahtar) {
-        const k = t.lastIndexOf(' ' + a + ' ');
-        if (k < 0) continue;
-        if (y.ilce) { if (ilce < 0) ilce = i; } else if (k > ilK) { il = i; ilK = k; }
-      }
-    });
-    return ilce >= 0 && (il < 0 || il === IL_ADIYAMAN) ? ilce : il;
+  /* 0.4.0: ilçe de aranır. İl biliniyorsa (ayrı alandan ya da yazıdan) o ilin ilçeleri arasında bakılır; ilçe bulunursa
+     kişi ilçede, bulunmazsa il merkezinde görünür. İl yazılmamışsa: kökün ili Adıyaman'ın ilçeleri adıyla bulunur;
+     öbür ilçeler yalnız yazının tamamı o adsa ve o ad tek bir ildeyse (aynı adlı ilçeler ve gündelik sözcükler karışmasın). */
+  function ilBul(t) {
+    let il = -1, ilK = -1;
+    YERLER.forEach((y, i) => { if (!y.ilce) for (const a of y.anahtar) { const k = t.lastIndexOf(' ' + a + ' '); if (k > ilK) { il = i; ilK = k; } } });
+    return il;
+  }
+  function ilceBul(t, ilI) {
+    let en = -1, boy = 0;
+    for (const i of ILCE_IL.get(ilI) || []) for (const a of YERLER[i].anahtar) if (a.length > boy && t.includes(' ' + a + ' ')) { en = i; boy = a.length; }
+    return en;
+  }
+  function yerBul(metin, ilYazi, ilceYazi) {
+    const t = ' ' + duz(metin) + ' ', ti = ' ' + duz(ilYazi) + ' ', tc = ' ' + duz(ilceYazi) + ' ';
+    if (t.length < 3 && ti.length < 3 && tc.length < 3) return null;
+    let il = ti.length > 2 ? ilBul(ti) : -1;
+    if (il < 0) il = ilBul(t);
+    if (il >= 0) { let c = tc.length > 2 ? ilceBul(tc, il) : -1; if (c < 0) c = ilceBul(t, il); return c >= 0 ? c : il; }
+    const aranan = tc.length > 2 ? tc : t, kok = ilceBul(aranan, IL_ADIYAMAN);
+    if (kok >= 0) return kok;
+    const tam = aranan.trim(), es = [];
+    YERLER.forEach((y, i) => { if (y.ilce && y.anahtar.includes(tam)) es.push(i); });
+    return es.length === 1 ? es[0] : -1;
+  }
+  /* kişi formu: yazılan ilin ilçeleri öneri listesine konur (haritada ilçesinde görünsün diye) */
+  function ilceListele() {
+    const il = ilBul(' ' + duz($('soy-f-il').value) + ' '), kok = il === IL_ADIYAMAN;
+    $('soy-ilceler').replaceChildren(...(il < 0 ? [] : (ILCE_IL.get(il) || []).filter((i) => i !== KOK).map((i) => YERLER[i].ad).concat(kok ? [] : ['Merkez']).sort((a, b) => a.localeCompare(b, 'tr'))).map((ad) => { const o = el('option'); o.value = ad; return o; }));
   }
   /* yazılan yerden il ve ilçe: "Bornova, İzmir" → il İzmir, ilçe Bornova. İl bulunamazsa null (yazı olduğu gibi gösterilir). */
   function yerAyir(metin) {
     const i = yerBul(metin);
     if (i == null || i < 0) return null;
     const y = YERLER[i];
-    if (y.ilce) return { il: 'Adıyaman', ilce: y.ad };
+    if (y.ilce) return { il: y.il, ilce: y.ad };
     const ilce = (metin || '').split(/[\s,;/–-]+/).filter((x) => x && !y.anahtar.includes(duz(x)) && !['ili', 'il', 'ilcesi', 'merkez'].includes(duz(x))).join(' ');
     return { il: y.ad, ilce: ilce || (/merkez/i.test(metin) ? 'Merkez' : '') };
   }
@@ -1661,11 +1770,15 @@ window.AnahtarSoy = (() => {
       if (!noktalar.has(key)) { const y = key === 'dis' ? DIS : YERLER[key]; noktalar.set(key, { key, ad: y.ad, lon: y.lon, lat: y.lat, X: hx(y.lon), Y: hy(y.lat), GX: 0, GY: 0, gorunur: true, yasayan: [], dogan: [], ex: 0, ey: 0 }); }
       return noktalar.get(key);
     };
-    const anahtar = (metin) => { const i = yerBul(metin); return i == null ? null : i < 0 ? 'dis' : i; };
+    const anahtar = (metin, il, ilce) => { const i = yerBul(metin, il, ilce); return i == null ? null : i < 0 ? 'dis' : i; };
     nokta(KOK);
     let yersiz = 0;
     for (const k of K.values()) {
-      const dogum = anahtar(k.dy), yasam = anahtar(k.yer), yer = yasam != null ? yasam : dogum;
+      const yasam = anahtar(k.yer, k.il, k.ilce);
+      let dogum = anahtar(k.dy);
+      /* doğum yeri yalnız il adıyla yazılmış, kişi de o ilin bir ilçesinde yaşıyorsa ayrı bir boş il noktası açılmaz */
+      if (typeof dogum === 'number' && typeof yasam === 'number' && !YERLER[dogum].ilce && YERLER[yasam].ilce && YERLER[yasam].ilI === dogum) dogum = yasam;
+      const yer = yasam != null ? yasam : dogum;
       kisi.set(k.id, { yer, dogum });
       if (yer == null) { yersiz++; continue; }
       nokta(yer).yasayan.push(k.id);
@@ -2196,7 +2309,7 @@ window.AnahtarSoy = (() => {
   /* son durağın haritası: hayatta olanların yaşadığı yerler, en kalabalık yedisi adıyla */
   function hikayeBugunYer() {
     const say = new Map();
-    for (const k of K.values()) { if (k.vt) continue; const i = yerBul(k.yer); if (i != null && i >= 0 && i !== KOK) say.set(i, (say.get(i) || 0) + 1); }
+    for (const k of K.values()) { if (k.vt) continue; const i = yerBul(k.yer, k.il, k.ilce); if (i != null && i >= 0 && i !== KOK) say.set(i, (say.get(i) || 0) + 1); }
     const L = [...say.entries()].sort((a, b) => b[1] - a[1]).map(([i]) => YERLER[i]);
     return { y: L.map((y) => ['samb', [y.lon, y.lat]]), n: [['samb', 'Şambayat'], ...L.slice(0, 7).map((y) => [[y.lon, y.lat], y.ad])] };
   }
@@ -2416,7 +2529,7 @@ window.AnahtarSoy = (() => {
     else if (dis) alt.push('Haritada yeri bulunamayanlar');
     else {
       const b = y.ilce ? -1 : BOLGE_IL.findIndex((s) => (' ' + s + ' ').includes(' ' + y.anahtar[0] + ' '));
-      alt.push(y.ilce ? 'Adıyaman' : b >= 0 ? BOLGE_AD[b] + ' Bölgesi' : '', `Şambayat’a kuş uçuşu ${kusUcusu(YERLER[KOK], y)} km`);
+      alt.push(y.ilce ? `${y.il} ilçesi` : b >= 0 ? BOLGE_AD[b] + ' Bölgesi' : '', `Şambayat’a kuş uçuşu ${kusUcusu(YERLER[KOK], y)} km`);
     }
     const bas = el('div', 'soy-kim'), yazi = el('div', 'soy-kim-yazi');
     yazi.append(el('h3', '', n.ad), el('p', 'soy-omur', alt.filter(Boolean).join(' · ')));
@@ -2431,6 +2544,8 @@ window.AnahtarSoy = (() => {
       /* en büyük ve en küçük: yaşı bilinen, hayattaki kişiler */
       const yasli = sag.filter((k) => yasi(k) != null);
       if (yasli.length > 1) { const a = yasli[0], z = yasli[yasli.length - 1]; kutu.appendChild(el('p', 'soy-yer-satir', `En büyükleri ${tamAd(a)} (${yasi(a)} yaşında), en küçükleri ${tamAd(z)} (${yasi(z)} yaşında).`)); }
+      /* 0.4.0: ilçesi bilinenler haritada kendi ilçesinde durur; il kartı onları adıyla anar */
+      if (!y.ilce) { const ic = [...HM.noktalar.values()].filter((m) => m.key !== 'dis' && m.key !== n.key && YERLER[m.key].ilI === n.key && m.yasayan.length); if (ic.length) kutu.appendChild(el('p', 'soy-yer-satir', `İlçelerinde ayrıca: ${ic.map((m) => `${m.ad} (${m.yasayan.length})`).join(', ')}. Haritada ilçenin üstüne dokun.`)); }
     }
     const soylu = !dis && hepsi.length > 1;
     if (soylu) kutu.append(el('h4', 'soy-alt-baslik', 'Akrabalık sırasıyla'), yerSoyu(hepsi));
@@ -2776,6 +2891,7 @@ window.AnahtarSoy = (() => {
       if (gorunus !== 'harita') is.appendChild(dugme('btn', 'Haritada göster', () => { kucult(); gorunusAyarla('harita', true); }));
       if (gorunus !== 'tablo') is.appendChild(dugme('btn', 'Tabloda göster', () => { kucult(); gorunusAyarla('tablo', true); }));
       if (K.size > 1) is.appendChild(dugme('btn', 'Akrabalık karşılaştır', () => { kucult(); coklu = true; secilenler = [k.id]; listeAc(true); cokluIsaretle(); }));
+      is.appendChild(dugme('btn danger soy-kart-sil', 'Kişiyi sil', () => silAc(k)));
       const ek = el('div', 'soy-ekle'), sira = el('div');
       const ekle = (ad, tur) => sira.appendChild(dugme('soy-cip ekle', ad, () => formAc({ tur, kisi: k })));
       if (!k.anne) ekle('Anne', 'anne');
@@ -3054,7 +3170,7 @@ window.AnahtarSoy = (() => {
     form = { tur: o.tur, kisi: k ? k.id : '', f: o.tur === 'duzenle' ? k.f : '', id: o.tur === 'duzenle' ? k.id : '' };
     const d = o.tur === 'duzenle' ? k : { ad: '', soyad: o.tur === 'cocuk' || o.tur === 'kardes' || o.tur === 'baba' ? k.soyad : '', c: o.tur === 'anne' ? 'k' : o.tur === 'baba' ? 'e' : o.tur === 'es' ? (k.c === 'e' ? 'k' : k.c === 'k' ? 'e' : '') : '', dt: '', dy: '', vt: '', yer: '', il: '', ilce: '', not: '', is: '' };
     $('soy-form-baslik').textContent = o.tur === 'duzenle' ? `${tamAd(k)} · düzenle` : o.tur === 'ben' ? BASLIK.ben : `${tamAd(k)}: ${BASLIK[o.tur]}`;
-    $('soy-f-ad').value = d.ad; $('soy-f-soyad').value = d.soyad; $('soy-f-dt').value = tarihYaz(d.dt); $('soy-f-dy').value = d.dy; $('soy-f-vt').value = tarihYaz(d.vt); $('soy-f-il').value = d.il || ''; $('soy-f-ilce').value = d.ilce || ''; $('soy-f-not').value = d.not || ''; $('soy-f-is').value = d.is;
+    $('soy-f-ad').value = d.ad; $('soy-f-soyad').value = d.soyad; $('soy-f-dt').value = tarihYaz(d.dt); $('soy-f-dy').value = d.dy; $('soy-f-vt').value = tarihYaz(d.vt); $('soy-f-il').value = d.il || ''; $('soy-f-ilce').value = d.ilce || ''; ilceListele(); $('soy-f-not').value = d.not || ''; $('soy-f-is').value = d.is;
     for (const r of document.querySelectorAll('input[name="soy-f-c"]')) r.checked = r.value === d.c;
     /* çocuk eklerken, birden çok eş varsa öbür ebeveyn sorulur */
     const es = o.tur === 'cocuk' ? esler(k) : [];
@@ -3151,27 +3267,69 @@ window.AnahtarSoy = (() => {
       if (eksikAkis) { eksikAkis = false; if (eksikler().length) eksikAc(); else api.bildir('Eksik bilgi kalmadı'); }
     } catch { $('soy-form-hata').textContent = 'Kaydedilemedi.'; }
   }
-  /* silme iki dokunuşladır; kişi silinince öbür kayıtlardaki bağları da kaldırılır */
-  async function silIste() {
-    const d = $('soy-sil');
-    if (!form || form.tur !== 'duzenle') return;
-    if (!d.dataset.onay) { d.dataset.onay = '1'; d.textContent = 'Emin misin? Evet, sil'; return; }
-    const id = form.id, yaz = [];
-    for (const k of K.values()) {
-      if (k.id === id) continue;
-      if (k.anne === id || k.baba === id || k.es.includes(id)) yaz.push({ ...k, anne: k.anne === id ? '' : k.anne, baba: k.baba === id ? '' : k.baba, es: k.es.filter((x) => x !== id) });
+  /* 0.4.0 · silme: kişi kartındaki "Kişiyi sil" (ve formdaki aynı düğme) bir onay penceresi açar. Kişi tamamen silinir;
+     öbür kayıtlardaki anne, baba ve eş bağları kaldırılır. "Bağlı kişiler": bu kişi silinince ağacın geri kalanıyla
+     (benim kolumla, ben yoksa en kalabalık kolla) bağı kopanlar; istenirse onlar da birlikte silinir.
+     Her silmeden önce ağacın o anki hâli Geçmiş'e yazılır (kabuk); Ayar > Geçmiş'ten geri alınır. */
+  let silKim = '';
+  function bagliKisiler(id) {
+    const kom = new Map(), ekle = (a, b) => { if (!a || !b || !K.has(a) || !K.has(b)) return; (kom.get(a) || kom.set(a, new Set()).get(a)).add(b); (kom.get(b) || kom.set(b, new Set()).get(b)).add(a); };
+    for (const k of K.values()) { ekle(k.id, k.anne); ekle(k.id, k.baba); for (const e of k.es) ekle(k.id, e); }
+    const gorulen = new Set([id]), kollar = [];
+    for (const bas of kom.get(id) || []) { // kişi çıkınca komşularından başlayan kollar
+      if (gorulen.has(bas)) continue;
+      const kol = [], sira = [bas];
+      gorulen.add(bas);
+      while (sira.length) { const x = sira.pop(); kol.push(x); for (const y of kom.get(x) || []) if (!gorulen.has(y)) { gorulen.add(y); sira.push(y); } }
+      kollar.push(kol);
+    }
+    if (kollar.length < 2) return []; // tek kol: o kol ağacın kendisidir, kimse kopmaz
+    const b = asilBen();
+    let ana = b && b.id !== id ? kollar.findIndex((kol) => kol.includes(b.id)) : -1;
+    if (ana < 0) ana = kollar.reduce((en, kol, i) => (kol.length > kollar[en].length ? i : en), 0);
+    return kollar.filter((_, i) => i !== ana).flat().map((x) => K.get(x)).sort(yasSirasi);
+  }
+  function silAc(k) {
+    if (!k || !api || !api.acik()) return;
+    silKim = k.id;
+    const bagli = bagliKisiler(k.id), hepsi = $('soy-sil-hepsi'), kutu = $('soy-sil-bagli');
+    $('soy-sil-baslik').textContent = `${tamAd(k)} silinsin mi?`;
+    $('soy-sil-not').textContent = `${tamAd(k)} ağaçtan tamamen silinir; anne, baba ve eş bağları öbür kişilerden kaldırılır.`;
+    $('soy-sil-hata').textContent = '';
+    kutu.replaceChildren(); kutu.hidden = !bagli.length;
+    hepsi.hidden = !bagli.length; delete hepsi.dataset.onay;
+    if (bagli.length) {
+      kutu.append(el('b', '', `Ağaca yalnız bu kişi üzerinden bağlı ${bagli.length} kişi var:`), el('span', '', bagli.slice(0, 8).map(tamAd).join(', ') + (bagli.length > 8 ? ` ve ${bagli.length - 8} kişi daha` : '') + '.'), el('small', '', 'Yalnız bu kişiyi silersen onlar ağaçta ayrı bir kol olarak kalır.'));
+      hepsi.textContent = `Bağlı ${bagli.length} kişiyle birlikte sil`;
+    }
+    $('soy-sil-tek').textContent = bagli.length ? 'Yalnız bu kişiyi sil' : 'Evet, sil';
+    if (!$('dlg-soy-sil').open) $('dlg-soy-sil').showModal();
+  }
+  function silIste() { if (form && form.tur === 'duzenle') silAc(K.get(form.id)); }
+  async function silYap(hepsi) {
+    const k = K.get(silKim);
+    if (!k) { $('dlg-soy-sil').close(); return; }
+    const ids = new Set([k.id]), d = $('soy-sil-hepsi');
+    if (hepsi) {
+      const bagli = bagliKisiler(k.id);
+      if (!d.dataset.onay) { d.dataset.onay = '1'; d.textContent = `Emin misin? ${bagli.length + 1} kişi silinecek`; return; }
+      for (const x of bagli) ids.add(x.id);
+    }
+    const yaz = [];
+    for (const x of K.values()) {
+      if (ids.has(x.id)) continue;
+      if (ids.has(x.anne) || ids.has(x.baba) || x.es.some((e) => ids.has(e))) yaz.push({ ...x, anne: ids.has(x.anne) ? '' : x.anne, baba: ids.has(x.baba) ? '' : x.baba, es: x.es.filter((e) => !ids.has(e)) });
     }
     try {
-      if (yaz.length) await api.topluYaz(yaz.map(kayit));
-      await api.sil(id);
-      $('dlg-soy-kisi').close();
-      form = null; secili = '';
+      await api.topluSil([...ids], yaz.map(kayit));
+      $('dlg-soy-sil').close();
+      if ($('dlg-soy-kisi').open) $('dlg-soy-kisi').close();
+      form = null; secili = ''; silKim = '';
       yenile();
       butunu(false);
-      api.bildir('Kişi silindi');
-    } catch { $('soy-form-hata').textContent = 'Silinemedi.'; }
+      api.bildir(`${ids.size > 1 ? ids.size + ' kişi' : tamAd(k)} silindi. Geri almak için: Ayar › Geçmiş.`, 4600);
+    } catch { $('soy-sil-hata').textContent = 'Silinemedi.'; }
   }
-
   /* v47 · Hızlı giriş: üç kısa adım (ad → kiminle ilişkili → yakınlığı). Kişi bu kadarıyla ağaca eklenir;
      doğum tarihi, yer, not gibi ayrıntılar sonra kartındaki "Düzenle" ile doldurulur. Kayıt, kişi formuyla aynı
      yoldan (kaydet) geçer: anne, baba, eş ve çocuk bağları tek yerde kurulur. */

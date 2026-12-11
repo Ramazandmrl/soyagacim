@@ -58,42 +58,148 @@
     await bitti(t);
   }
   const gecerli = (k) => !!k && typeof k.id === 'string' && k.id.startsWith(ON) && k.id.length < 80 && typeof k.notes === 'string' && k.notes.length < 400000;
-  /* ham: eşitlemeyle öteki cihazdan gelen kayıt; değişme zamanı korunur ve yeniden gönderim tetiklenmez */
-  async function topluYaz(liste, ham) {
+  /* Tek değişiklik: yazılacak kayıtlar ve silinecek kimlikler tek işlemde depoya girer. Değişmeden ÖNCE, dokunulan
+     kayıtların o anki hâli Geçmiş'e yazılır (aşağıda).
+     tur: 'yerel' (bu cihazda yapılan), 'geri' (Geçmiş'ten dönüş), 'esit' (öteki cihazdan gelen: değişme zamanı
+     korunur ve yeniden gönderim tetiklenmez). */
+  let kuyruk = Promise.resolve(); // değişiklikler sırayla işlenir: yerel kayıt ile öteki cihazdan gelen iç içe girmesin
+  function degistir(liste, silIds, tur = 'yerel') {
+    const p = kuyruk.then(() => degistirSirada(liste, silIds, tur));
+    kuyruk = p.catch(() => {});
+    return p;
+  }
+  async function degistirSirada(liste, silIds, tur) {
     if (!hazir) return 0;
+    const ham = tur === 'esit', gec = (liste || []).filter(gecerli), sl = [...new Set(silIds || [])].filter((id) => E.some((x) => x.id === id));
+    if (!gec.length && !sl.length) return 0;
+    try { await gecmisAl([...gec.map((k) => k.id), ...sl], tur); } catch { /* geçmiş yazılamasa da kayıt engellenmez */ }
     const yaz = [];
     let sira = 0;
-    for (const k of liste) {
-      if (!gecerli(k)) continue;
+    for (const k of gec) {
       const kayit = { id: k.id, title: String(k.title || ''), notes: k.notes, updatedAt: ham && k.updatedAt > 0 ? k.updatedAt : Date.now() + sira++ };
       yaz.push([kayit, await sifrele(kayit)]);
     }
-    if (!yaz.length) return 0;
     const t = db.transaction('kayit', 'readwrite'), d = t.objectStore('kayit');
     for (const [kayit, s] of yaz) d.put({ id: kayit.id, iv: s.iv, veri: s.veri });
+    for (const id of sl) d.delete(id);
     await bitti(t);
     let izDegisti = false;
     for (const [kayit] of yaz) {
       E = E.filter((x) => x.id !== kayit.id).concat(kayit);
       if (SIL[kayit.id]) { delete SIL[kayit.id]; izDegisti = true; }
     }
+    if (sl.length) {
+      const ids = new Set(sl);
+      E = E.filter((x) => !ids.has(x.id));
+      for (const id of sl) SIL[id] = Date.now() + sira++; // iz kalır: öteki cihaz bu kişiyi geri getirmesin
+      izDegisti = true;
+    }
     if (izDegisti) await ayarYaz('silinen', SIL);
+    try { await gecmisKapat(); } catch { /* özet yazılamadı: satır "Değişiklik" diye görünür */ }
     evCiz();
     if (!ham) esitPlanla();
-    return yaz.length;
+    return yaz.length + sl.length;
   }
-  async function sil(id) {
-    if (!hazir || !E.some((x) => x.id === id)) return;
-    const t = db.transaction('kayit', 'readwrite');
-    t.objectStore('kayit').delete(id);
-    await bitti(t);
-    E = E.filter((x) => x.id !== id);
-    SIL[id] = Date.now(); // iz kalır: öteki cihaz bu kişiyi geri getirmesin
-    await ayarYaz('silinen', SIL);
-    evCiz();
-    esitPlanla();
-  }
+  const topluYaz = (liste, ham) => degistir(liste, [], ham ? 'esit' : 'yerel');
+  const sil = (id) => degistir([], [id]);
 
+  // ---------------------------------------------------------------- geçmiş
+  /* Her değişiklikten (kayıt, silme, yedekten yükleme, öteki cihazdan gelen) önce, değişecek kayıtların o anki hâli
+     saklanır. ayar deposunda: 'gecmis' = sıra listesi [{ z, tur, ozet, o }] (en yeni başta), 'gecmis-<z>' =
+     { once: [{ id, k: önceki kayıt ya da null (o sırada yoktu) }] }. Hepsi cihaz anahtarıyla şifrelidir, yalnız bu
+     cihazda durur, eşitlemeye ve yedeğe girmez. Son GC_EN değişiklik tutulur; kısa arayla gelenler tek satır olur.
+     Bir değişikliğin öncesine dönmek: o değişikliğin ve ondan sonrakilerin "önceki hâlleri" geri yazılır. Dönüşün
+     kendisi de yeni bir değişiklik olarak saklanır (o da geri alınabilir) ve eşitleme açıksa öteki cihaza gider. */
+  const GC_EN = 30, GC_ARA = 1500;
+  let GC = [], gcAcik = null, gcTum = false, gcOnay = 0, gcZ = 0;
+  async function gecmisAl(ids, tur) {
+    const simdi = Date.now();
+    if (!gcAcik || gcAcik.tur !== tur || simdi - gcAcik.son > GC_ARA || !GC.length || GC[0].z !== gcAcik.z) gcAcik = { z: Math.max(simdi, GC.length ? GC[0].z + 1 : 0), tur, once: new Map(), son: simdi, o: E.length };
+    gcAcik.son = simdi;
+    let yeni = false;
+    for (const id of ids) if (!gcAcik.once.has(id)) { gcAcik.once.set(id, E.find((x) => x.id === id) || null); yeni = true; }
+    if (!yeni) return;
+    await ayarYaz('gecmis-' + gcAcik.z, { once: [...gcAcik.once].map(([id, k]) => ({ id, k })) });
+    if (!GC.length || GC[0].z !== gcAcik.z) { GC.unshift({ z: gcAcik.z, tur, ozet: '', o: gcAcik.o }); await ayarYaz('gecmis', GC); }
+  }
+  async function gecmisKapat() { // değişiklik depoya girdi: satırın özeti yazılır, eskiler budanır
+    if (!gcAcik || !GC.length || GC[0].z !== gcAcik.z) return;
+    const ek = [], sl = [], dg = [];
+    for (const [id, once] of gcAcik.once) {
+      const simdi = E.find((x) => x.id === id);
+      if (!once && simdi) ek.push(simdi.title); else if (once && !simdi) sl.push(once.title); else if (once && simdi && (once.notes !== simdi.notes || once.title !== simdi.title)) dg.push(simdi.title);
+    }
+    if (!ek.length && !sl.length && !dg.length) { // hiçbir şey değişmedi: satır tutulmaz
+      const z = GC.shift().z; gcAcik = null;
+      await ayarYaz('gecmis-' + z, null); await ayarYaz('gecmis', GC);
+      gecmisCiz();
+      return;
+    }
+    const say = (L, son) => (L.length === 1 ? `${L[0] || 'Adsız kişi'} ${son}` : `${L.length} kişi ${son}`);
+    const parca = [sl.length ? say(sl, 'silindi') : '', ek.length ? say(ek, 'eklendi') : '', dg.length && !sl.length && !ek.length ? say(dg, 'değişti') : ''].filter(Boolean).join(', ');
+    GC[0].ozet = (gcAcik.tur === 'esit' ? 'Öteki cihazdan: ' : gcAcik.tur === 'geri' ? 'Geri dönüş: ' : '') + parca;
+    while (GC.length > GC_EN) await ayarYaz('gecmis-' + GC.pop().z, null);
+    await ayarYaz('gecmis', GC);
+    gecmisCiz();
+  }
+  async function gecmisDon(z) {
+    const i = GC.findIndex((e) => e.z === z);
+    if (!hazir || i < 0) return 0;
+    const hedef = new Map();
+    for (let j = i; j >= 0; j--) { // eskiden yeniye: bir kaydın en eski "önceki hâli" geçerlidir
+      const v = await ayarOku('gecmis-' + GC[j].z);
+      if (!v || !Array.isArray(v.once)) throw new Error('eksik');
+      for (const o of v.once) if (o && typeof o.id === 'string' && !hedef.has(o.id)) hedef.set(o.id, gecerli(o.k) ? o.k : null);
+    }
+    const yaz = [], silL = [];
+    for (const [id, k] of hedef) {
+      const simdi = E.find((x) => x.id === id);
+      if (k) { if (!simdi || simdi.notes !== k.notes || simdi.title !== k.title) yaz.push(k); } else if (simdi) silL.push(id);
+    }
+    gcAcik = null; // dönüş kendi satırında saklanır
+    const n = await degistir(yaz, silL, 'geri');
+    gcAcik = null;
+    return n;
+  }
+  function gecmisCiz() {
+    const kutu = $('sa-gc-liste'), L = gcTum ? GC : GC.slice(0, 4), yap = (ad, sinif, yazi) => { const e = document.createElement(ad); if (sinif) e.className = sinif; if (yazi) e.textContent = yazi; return e; };
+    $('sa-gc-bos').hidden = !!GC.length;
+    kutu.replaceChildren();
+    L.forEach((e, i) => {
+      const li = yap('li'), y = yap('span'), b = yap('button', 'btn' + (gcOnay === e.z ? ' danger' : ''), gcOnay === e.z ? (i ? `Emin misin? Son ${i + 1} değişiklik geri alınır` : 'Emin misin? Evet, geri al') : i ? 'Öncesine dön' : 'Geri al');
+      y.append(yap('b', '', e.ozet || 'Değişiklik'), yap('small', '', `${zamanYaz(e.z)} · öncesinde ${e.o} kişi`));
+      b.type = 'button';
+      b.addEventListener('click', () => gecmisIste(e.z));
+      li.append(y, b);
+      kutu.appendChild(li);
+    });
+    $('sa-gc-tum').hidden = gcTum || GC.length <= 4;
+  }
+  async function gecmisIste(z) {
+    clearTimeout(gcZ);
+    if (gcOnay !== z) { // yanlışlıkla dokunmaya karşı ikinci dokunuş istenir
+      gcOnay = z; gecmisCiz();
+      const d = [...$('sa-gc-liste').querySelectorAll('button')].find((x) => x.classList.contains('danger')); if (d) d.focus();
+      gcZ = setTimeout(() => { gcOnay = 0; gecmisCiz(); }, 5000);
+      return;
+    }
+    gcOnay = 0;
+    try {
+      const n = await gecmisDon(z);
+      gecmisCiz();
+      if (!n) { bildir('Ağaç zaten o hâlinde.'); return; }
+      if ($('dlg-soy-ayar').open) $('dlg-soy-ayar').close();
+      if (window.AnahtarSoy) window.AnahtarSoy.tazele();
+      bildir(`Ağaç ${zamanYaz(z)} öncesindeki hâline döndü. Bu da Ayar › Geçmiş’ten geri alınabilir.`, 5200);
+    } catch (e) {
+      gecmisCiz();
+      bildir(e && e.message === 'eksik' ? 'Bu kadar eskiye dönülemiyor: geçmiş kaydı eksik.' : 'Geri yüklenemedi.');
+    }
+  }
+  async function gecmisYukle() {
+    const L = await ayarOku('gecmis');
+    GC = (Array.isArray(L) ? L : []).filter((e) => e && e.z > 0).map((e) => ({ z: e.z, tur: String(e.tur || 'yerel'), ozet: String(e.ozet || ''), o: Number(e.o) || 0 })).slice(0, GC_EN);
+  }
   // ---------------------------------------------------------------- bildirim
   function bildir(yazi, sure = 2800) {
     const t = $('toast'), ev = [...document.querySelectorAll('dialog[open]')].pop() || document.body; // üst üste pencerede bildirim üsttekinde
@@ -265,20 +371,10 @@
       if (simdi && sec(simdi, u) === simdi) continue;
       (u.silindi ? silL : yazL).push(u);
     }
-    let n = 0;
-    if (yazL.length) n += await topluYaz(yazL, true);
-    if (silL.length) {
-      const ids = new Set(silL.map((u) => u.id)), var_ = E.filter((x) => ids.has(x.id));
-      if (var_.length) {
-        const t = db.transaction('kayit', 'readwrite'), d = t.objectStore('kayit');
-        for (const k of var_) d.delete(k.id);
-        await bitti(t);
-        E = E.filter((x) => !ids.has(x.id));
-        n += var_.length;
-      }
+    const n = await degistir(yazL, silL.map((u) => u.id), 'esit');
+    if (silL.length) { // izler öteki cihazdaki silinme zamanını taşır
       for (const u of silL) SIL[u.id] = u.updatedAt;
       await ayarYaz('silinen', SIL);
-      evCiz();
     }
     return n;
   }
@@ -452,6 +548,7 @@
       anahtar = await anahtarAl();
       E = await hepsiniOku();
       await esitYukle();
+      await gecmisYukle();
       hazir = true;
     } catch {
       $('sa-durum').textContent = 'Bu tarayıcıda kayıt deposu açılamadı. Gizli sekmede olabilirsin.';
@@ -463,9 +560,13 @@
       kayitlar: () => (hazir ? E.slice() : []),
       topluYaz: (liste) => topluYaz(liste),
       sil: (id) => sil(id),
+      topluSil: (ids, yaz) => degistir(yaz || [], ids),
       bildir,
       dokun: () => {},
     }));
+    $('sa-gc-tum').addEventListener('click', () => { gcTum = true; gecmisCiz(); });
+    $('dlg-soy-ayar').addEventListener('close', () => { gcTum = false; gcOnay = 0; clearTimeout(gcZ); gecmisCiz(); });
+    gecmisCiz();
     evCiz(); // açılışta yalnız "Ağaca giriş" görünür; ağaç o düğmeyle açılır
     esitCiz();
     /* eşitleme açıksa: açılışta, dakikada bir ve ekrana dönünce uzaktaki kopyaya bakılır (kapalıyken hiçbiri ağa çıkmaz) */
