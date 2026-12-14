@@ -43,10 +43,39 @@ body.sa-govde { min-height: 100dvh; margin: 0; background: radial-gradient(120% 
 .sa-dugmeler [hidden] { display: none; }
 .sa-not { margin: auto 0 0; padding-top: 18px; color: rgba(255, 255, 255, .78); font: 400 .8rem/1.5 system-ui, "Segoe UI", sans-serif; }
 
-/* ağaç penceresi bağımsız uygulamada hep tam ekrandır; "Tam sayfa" düğmesine gerek kalmaz */
+/* ağaç penceresi bağımsız uygulamada hep ekranı kaplar */
 dialog.soy-pencere { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0; background: var(--sa-k); }
 dialog.soy-pencere .soy-ust { padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
-#soy-tam { display: none; }
+/* 0.6.0 · telefonda aşağı çekince sayfa yenilenip ana ekrana atmasın */
+html, body.sa-govde { overscroll-behavior-y: none; }
+/* 0.6.0 · Tam ekran: başlık, sekmeler ve tablo/harita üstündeki düğmeler kalkar; yalnız tablo, maket ya da harita kalır.
+   Üstteki "Sekmeler" düğmesi hepsini geri getirir. */
+.soy-gorunum #soy-tam { border-color: #f2c14e; background: #f2c14e; color: #2a2210; font-weight: 700; }
+@media (max-width: 760px) { .soy-gorunum .soy-islem #soy-tam { flex: 1.6 1 0; } }
+dialog.soy-pencere.tam .soy-gorunum, dialog.soy-pencere.tam .soy-bakis,
+dialog.soy-pencere.tam .soy-yon, dialog.soy-pencere.tam .soy-hr-tur, dialog.soy-pencere.tam .soy-hk-ac,
+dialog.soy-pencere.tam .soy-ipucu, dialog.soy-pencere.tam .soy-adet { display: none; }
+dialog.soy-pencere.tam .soy-sahne { animation: soy-tam-ac .34s cubic-bezier(.2, .8, .3, 1); }
+@keyframes soy-tam-ac { from { transform: translateY(104px); } }
+@media (prefers-reduced-motion: reduce) { dialog.soy-pencere.tam .soy-sahne { animation: none; } }
+.soy-tam-don { position: absolute; left: 50%; top: calc(8px + env(safe-area-inset-top, 0px)); z-index: 5; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 7px; min-height: 0; padding: 7px 15px 7px 13px; border: 2px solid #fff; border-radius: 999px; background: #f2c14e; color: #2a2210; box-shadow: 0 6px 18px rgba(0, 0, 0, .45); font: 700 .82rem/1.2 system-ui, "Segoe UI", sans-serif; cursor: pointer; }
+.soy-tam-don::before { content: ""; width: 7px; height: 7px; margin-top: -4px; border-right: 2.5px solid currentColor; border-bottom: 2.5px solid currentColor; transform: rotate(45deg); }
+.soy-tam-don:active { transform: translateX(-50%) translateY(1px); }
+.soy-tam-don:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+/* 0.6.0 · kendisinden sonra gelenler: evlenip katılanlar hariç ve dahil iki sayı */
+.soy-sonra-pullar { display: flex; flex-wrap: wrap; gap: 5px; margin: 5px 0 4px; }
+.soy-sonra-pul { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 4px; border-radius: 999px; background: #1f3f9a; color: #fff; font: 600 .74rem/1.25 system-ui, "Segoe UI", sans-serif; }
+.soy-sonra-pul.d { background: #c8322b; }
+.soy-sonra-pul b { min-width: 22px; padding: 1px 6px; border-radius: 999px; background: #fff; color: #1f3f9a; font: 700 .8rem/1.35 system-ui, "Segoe UI", sans-serif; text-align: center; font-variant-numeric: tabular-nums; }
+.soy-sonra-pul.d b { color: #c8322b; }
+.soy-kisi-ozet { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.soy-kisi-ozet div:nth-child(4) { background: #c8322b; }
+.soy-kisi-ozet div:nth-child(3) { background: #1f3f9a; }
+.soy-kisi-ozet div:nth-child(2) { background: #7a4a21; }
+.soy-kisi-ozet div:nth-child(5) { background: #17807a; }
+/* 0.6.0 · soyadı değişince kimlerin de değişeceğini söyleyen not */
+.soy-f-yay { margin: -4px 0 0; padding: 9px 12px; border: 2px solid #e8a100; border-radius: 12px; background: #fff3cf; color: #3a2a05; font: 600 .84rem/1.4 system-ui, "Segoe UI", sans-serif; }
+.soy-f-yay[hidden] { display: none; }
 
 .sa-surum { margin: 6px 0 0; text-align: center; color: rgba(246, 241, 227, .7); font: 600 .74rem/1.2 system-ui, "Segoe UI", sans-serif; letter-spacing: .02em; }
 

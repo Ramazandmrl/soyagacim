@@ -203,6 +203,41 @@ window.AnahtarSoy = (() => {
     SOY.set(id, o);
     return o;
   }
+  /* 0.6.0 · evlenip katılanlar: kendisinden sonra gelenlerin, bu soydan olmayan eşleri (gelinler, damatlar).
+     Kişinin kendi eşi sayılmaz; soydan biriyle evli olan soydan biri (akraba evliliği) iki kez sayılmaz. */
+  function katilanlar(id) {
+    const o = sonrakiler(id);
+    if (o.es) return o.es;
+    const soy = new Set([id]), gor = new Set(), es = [];
+    for (const L of o.kat) for (const x of L) soy.add(x.id);
+    for (const L of o.kat) for (const x of L) for (const e of esler(x)) if (!soy.has(e.id) && !gor.has(e.id)) { gor.add(e.id); es.push(e); }
+    o.es = es.sort(yasSirasi);
+    return o.es;
+  }
+  /* 0.6.0 · soyadı değişince: soyadı babadan çocuğa geçer. Düzenlenen kişi erkekse, erkek soyundan gelenlerden soyadı
+     boş ya da eski soyadıyla aynı olanlar yeni soyadını alır: oğullar ve onların çocukları; kızlardan eski soyadını
+     taşıyanlar ve soyadı boş olup evli olmayanlar; eşlerden eski soyadıyla kayıtlı olanlar. Başka bir soyadı yazılmış
+     kişiye ve onun koluna dokunulmaz; kızların çocukları babalarının soyadını taşıdığı için değişmez. */
+  function soyadYay(k, yeni, cinsiyet) {
+    const eski = k.soyad || '', L = [], gor = new Set([k.id]);
+    if (!yeni || duz(yeni) === duz(eski)) return L;
+    const erkek = (x, c) => { const c2 = c || cinsi(x); return c2 ? c2 === 'e' : [...K.values()].some((y) => y.baba === x.id); };
+    const ayni = (x) => !!eski && duz(x.soyad) === duz(eski);
+    if (!erkek(k, cinsiyet)) return L;
+    const in_ = (p, derin) => {
+      for (const e of esler(p)) if (!gor.has(e.id) && ayni(e)) { gor.add(e.id); L.push(e); }
+      if (derin > 40) return;
+      for (const c of cocuklar(p.id)) {
+        if (gor.has(c.id) || c.baba !== p.id) continue;
+        gor.add(c.id);
+        const e = erkek(c), degisir = ayni(c) || (!c.soyad && (e || !c.es.length));
+        if (degisir) L.push(c);
+        if (e && (degisir || duz(c.soyad) === duz(yeni))) in_(c, derin + 1);
+      }
+    };
+    in_(k, 0);
+    return L;
+  }
   const KAT_AD = ['Çocukları', 'Torunları', 'Torunlarının çocukları', 'Torunlarının torunları'], KAT_KISA = ['çocuk', 'torun', 'torun çocuğu', 'torunun torunu'];
   const katAdi = (i) => KAT_AD[i] || `${i + 1}. kuşaktan torunları`;
   const sonraOzet = (o) => o.kat.map((x, i) => `${x.length} ${KAT_KISA[i] || (i + 1) + '. kuşak torun'}`).join(', ');
@@ -963,18 +998,35 @@ window.AnahtarSoy = (() => {
     tuval.addEventListener('webglcontextrestored', () => { glKur(); sahneKur(); });
     if (window.ResizeObserver) new ResizeObserver(() => { if ($('dlg-soy').open) gorunum(); }).observe(sahne);
     $('soy-tum').addEventListener('click', () => { dokundu(); yolcuSil(); kartBuyut(false); butunu(false); });
-    /* tam sayfa: başlık gizlenir, pencere ekranın tamamını kaplar */
-    $('soy-tam').addEventListener('click', () => {
+    /* 0.6.0 · tam ekran: başlık ve sekmeler yukarı kalkar; yalnız tablo, maket ya da harita kalır. Üstteki "Sekmeler" düğmesi geri getirir. */
+    $('soy-tam').addEventListener('click', () => { dokundu(); tamAyarla(true); if (api) api.bildir('Tam ekran. Sekmeleri geri getirmek için üstteki “Sekmeler” düğmesine dokun.', 3600); });
+    $('soy-tam-don').addEventListener('click', () => { dokundu(); tamAyarla(false); });
+    /* 0.6.0 · Esc tuşu ve telefonun geri hareketi ağacı birden kapatıp ana ekrana atmaz: her basışta bir adım geri gidilir
+       (liste → tam ekran kart → kart → tam ekran); açık bir şey yoksa ana ekrana dönmek için ikinci kez basmak gerekir. */
+    const geriAdim = () => { // true: bir adım geri gidildi; false: geri gidilecek bir şey yok, ağaç kapanabilir
       dokundu();
-      /* v46: bakış bozulmaz: ortada ne görünüyorsa ve ne kadar yakınsa, pencere büyüyüp küçülünce de o kalır */
-      const g = gorunus === 'tablo' ? [TH2, TT] : gorunus === 'harita' ? [HH2, HV] : null, a0 = bosAlan();
-      const orta = g ? [(a0.w / 2 - g[0].x) / g[0].s, (a0.h / 2 - g[0].y) / g[0].s] : null;
-      const acik = $('dlg-soy').classList.toggle('tam');
-      $('soy-tam').setAttribute('aria-pressed', String(acik));
-      $('soy-tam').textContent = acik ? 'Küçült' : 'Tam sayfa';
-      gorunum();
-      if (g) { const a1 = bosAlan(); g[0].x = a1.w / 2 - orta[0] * g[0].s; g[0].y = a1.h / 2 - orta[1] * g[0].s; g[1].x = g[0].x; g[1].y = g[0].y; g[1].s = g[0].s; }
-      kirli = true;
+      if ($('soy-liste').classList.contains('acik')) { listeAc(false); return true; }
+      if (kartTam) { kartTam = false; kartCiz(); return true; }
+      if (secili) { sec(''); return true; }
+      if (seciliYer != null) { seciliYer = null; haritaIsaretle(); kartCiz(); kirli = true; return true; }
+      if ($('dlg-soy').classList.contains('tam')) { tamAyarla(false); return true; }
+      const s = performance.now();
+      if (s - cikisZ > 2600) { cikisZ = s; if (api) api.bildir('Ana ekrana dönmek için bir kez daha bas'); return true; }
+      return false;
+    };
+    let escZ = -1e9;
+    document.addEventListener('keydown', (e) => { // klavye: Esc burada karşılanır, pencerenin kendiliğinden kapanması önlenir
+      if (e.key !== 'Escape' || e.defaultPrevented || !$('dlg-soy').open || document.querySelector('dialog[open]:not(#dlg-soy)')) return;
+      e.preventDefault(); escZ = performance.now();
+      if (!geriAdim()) $('dlg-soy').close();
+    });
+    $('dlg-soy').addEventListener('cancel', (e) => { // telefonun geri hareketi (ve Esc'i tuşta durduramayan tarayıcılar)
+      if (e.target !== $('dlg-soy')) return;
+      // tarayıcı art arda ikinci geri basışını durdurmaya izin vermez (cancelable değildir): o zaman pencere kapanır, kapandi() hemen geri açar
+      const tut = () => { if (e.cancelable) e.preventDefault(); else geriAc = true; };
+      if (performance.now() - escZ < 250) { tut(); return; }
+      if (document.querySelector('dialog[open]:not(#dlg-soy)')) { tut(); return; } // üstte başka pencere var: yalnız o kapanır
+      if (geriAdim()) tut();
     });
     /* v46: ses düğmesi, tarih alanları ve il listesi */
     const sesYaz = () => { $('soy-ses').setAttribute('aria-pressed', String(sesAcik)); $('soy-ses').setAttribute('aria-label', sesAcik ? 'Ses açık. Kapat' : 'Ses kapalı. Aç'); };
@@ -1030,6 +1082,8 @@ window.AnahtarSoy = (() => {
     $('soy-h-ad').addEventListener('input', () => { if (HZ >= 3) hizliCiz(); });
     $('dlg-soy').addEventListener('close', kapandi);
     $('soy-form').addEventListener('submit', (e) => { e.preventDefault(); kaydet(); });
+    $('soy-f-soyad').addEventListener('input', soyadNotYaz);
+    for (const r of document.querySelectorAll('input[name="soy-f-c"]')) r.addEventListener('change', soyadNotYaz);
     $('soy-foto-sec').addEventListener('click', () => $('soy-foto-dosya').click());
     $('soy-foto-dosya').addEventListener('change', fotoSecildi);
     $('soy-foto-sil').addEventListener('click', () => { form.f = ''; fotoGoster(); });
@@ -1081,6 +1135,21 @@ window.AnahtarSoy = (() => {
     try { localStorage.setItem('soyagacim-tema', tema); } catch { /* saklanamıyor */ }
     tuval.parentElement.dataset.soytema = tema;
     $('soy-tema').setAttribute('aria-label', `Tablo rengi: ${TEMA_AD[tema]}. Değiştir`);
+  }
+  /* 0.6.0 · tam ekran açılıp kapanırken bakış bozulmaz: ortada ne görünüyorsa ve ne kadar yakınsa o kalır */
+  let cikisZ = -1e9;
+  function tamAyarla(acik) {
+    const p = $('dlg-soy');
+    if (p.classList.contains('tam') === acik) return;
+    const g = gorunus === 'tablo' ? [TH2, TT] : gorunus === 'harita' ? [HH2, HV] : null, a0 = bosAlan();
+    const orta = g ? [(a0.w / 2 - g[0].x) / g[0].s, (a0.h / 2 - g[0].y) / g[0].s] : null;
+    if (acik) listeAc(false);
+    p.classList.toggle('tam', acik);
+    $('soy-tam').setAttribute('aria-pressed', String(acik));
+    $('soy-tam-don').hidden = !acik;
+    gorunum();
+    if (g) { const a1 = bosAlan(); g[0].x = a1.w / 2 - orta[0] * g[0].s; g[0].y = a1.h / 2 - orta[1] * g[0].s; g[1].x = g[0].x; g[1].y = g[0].y; g[1].s = g[0].s; }
+    kirli = true; hareket = performance.now();
   }
   /* kartın örtmediği alan: tablo ve harita buraya ortalanır */
   function bosAlan() {
@@ -2706,6 +2775,8 @@ window.AnahtarSoy = (() => {
     api.dokun();
     const p = $('dlg-soy');
     if (!p.open) p.showModal();
+    /* 0.6.0: sayfa kendiliğinden yenilenirse (telefonda aşağı çekme, bellek boşaltma) ana ekrana atılmaz, ağaç yeniden açılır */
+    try { sessionStorage.setItem('soyagacim-acik', '1'); } catch { /* saklanamıyor */ }
     yukle();
     secili = ''; iz = []; seciliYer = null; yolcuSil();
     temaAyarla(tema);
@@ -2716,10 +2787,13 @@ window.AnahtarSoy = (() => {
     cancelAnimationFrame(kare);
     kare = requestAnimationFrame(kareCiz);
   }
+  let geriAc = false; // geri hareketi durdurulamadıysa pencere kapanır kapanmaz yeniden açılır
   function kapandi() {
+    if (geriAc) { geriAc = false; if (A) { try { $('dlg-soy').showModal(); return; } catch { /* açılamadı: olağan kapanış */ } } }
     cancelAnimationFrame(kare); kare = 0;
     parmak.clear(); yolcuSil(); sesKapat();
-    $('dlg-soy').classList.remove('tam'); $('soy-tam').setAttribute('aria-pressed', 'false'); $('soy-tam').textContent = 'Tam sayfa';
+    $('dlg-soy').classList.remove('tam'); $('soy-tam').setAttribute('aria-pressed', 'false'); $('soy-tam-don').hidden = true;
+    try { sessionStorage.removeItem('soyagacim-acik'); } catch { /* saklanamıyor */ }
     if ($('dlg-soy-kisi').open) $('dlg-soy-kisi').close();
     if ($('dlg-soy-hizli').open) $('dlg-soy-hizli').close();
   }
@@ -2853,23 +2927,28 @@ window.AnahtarSoy = (() => {
       { const t = kim.offsetTop, y2 = yol.offsetTop + yol.offsetHeight; if (t > 0) { kapat.style.top = t + 'px'; bas.style.top = -(Math.max(0, y2) + (parseFloat(getComputedStyle(kutu).paddingTop) || 0)) + 'px'; } }
       if (kartTam) {
         const yas = yasi(k), co = cocuklar(k.id).length, sn2 = sonrakiler(k.id).toplam, ka = kardesler(k).length, ozet = el('div', 'soy-yer-ozet soy-kisi-ozet');
-        for (const [sayi, ad] of [[yas != null && yas >= 0 ? yas : '–', k.vt ? 'yaşında vefat' : 'yaşında'], [co, 'çocuğu'], [sn2, 'soyundan gelen'], [ka, 'kardeşi']]) { const d = el('div', sayi && sayi !== '–' ? '' : 'bos'); d.append(el('b', '', String(sayi)), el('span', '', ad)); ozet.appendChild(d); }
+        for (const [sayi, ad] of [[yas != null && yas >= 0 ? yas : '–', k.vt ? 'yaşında vefat' : 'yaşında'], [co, 'çocuğu'], [sn2, 'soyundan gelen'], [sn2 + katilanlar(k.id).length, 'eşlerle birlikte'], [ka, 'kardeşi']]) { const d = el('div', sayi && sayi !== '–' ? '' : 'bos'); d.append(el('b', '', String(sayi)), el('span', '', ad)); ozet.appendChild(d); }
         const oyku = el('div', 'soy-kisi-not soy-oyku');
         oyku.append(el('b', '', 'Yaşam öyküsü'), el('p', '', kisiCumleleri(k).slice(1).join(' ') || 'Henüz yazılacak bilgi yok; “Bilgileri düzenle” ile ekleyebilirsin.'));
         kutu.append(ozet, oyku);
       }
       /* v47: kendisinden sonra gelenler: toplam sayı; dokununca kuşak kuşak kimler olduğu açılır */
-      const sn = sonrakiler(k.id), sonra = el('div', 'soy-sonra');
+      const sn = sonrakiler(k.id), kt = katilanlar(k.id), sonra = el('div', 'soy-sonra');
       if (sn.toplam) {
         const ayr = el('dl', 'soy-yakinlar soy-sonra-liste');
         ayr.hidden = !kartTam;
         sn.kat.forEach((L, i) => { const dd = el('dd'); for (const x of L) dd.appendChild(cip(x)); ayr.append(el('dt', '', `${katAdi(i)} (${L.length})`), dd); });
+        if (kt.length) { const dd = el('dd'); for (const x of kt) dd.appendChild(cip(x)); ayr.append(el('dt', '', `Evlenip katılanlar (${kt.length})`), dd); }
         const ac = dugme('soy-sonra-ac', '', () => { const a = ac.getAttribute('aria-expanded') !== 'true'; ac.setAttribute('aria-expanded', String(a)); ayr.hidden = !a; });
         ac.setAttribute('aria-expanded', String(kartTam));
         const yazi2 = el('span', '');
         const alt = el('small', '', sonraOzet(sn));
         alt.appendChild(el('i', '', ' · kimler olduğunu görmek için dokun'));
-        yazi2.append(el('strong', '', `Kendisinden sonra ${sn.toplam} kişi`), alt);
+        /* 0.6.0: iki sayı yan yana: evlenip katılanlar (gelinler, damatlar) hariç ve dahil */
+        const pul = (sinif, sayi, ad) => { const s = el('span', 'soy-sonra-pul ' + sinif); s.append(el('b', '', String(sayi)), document.createTextNode(' ' + ad)); return s; };
+        const pullar = el('span', 'soy-sonra-pullar');
+        pullar.append(pul('h', sn.toplam, 'evlenip katılanlar hariç'), pul('d', sn.toplam + kt.length, kt.length ? `evlenip katılan ${kt.length} kişi dahil` : 'evlenip katılan kayıtlı değil'));
+        yazi2.append(el('strong', '', `Kendisinden sonra ${sn.toplam} kişi`), pullar, alt);
         ac.append(el('b', '', String(sn.toplam)), yazi2);
         sonra.append(ac, ayr);
       } else sonra.appendChild(el('p', 'soy-sonra-yok', 'Kendisinden sonra kayıtlı kimse yok.'));
@@ -3219,9 +3298,17 @@ window.AnahtarSoy = (() => {
     $('soy-sil').hidden = o.tur !== 'duzenle';
     $('soy-sil').textContent = 'Kişiyi sil'; $('soy-sil').dataset.onay = '';
     $('soy-form-hata').textContent = '';
+    soyadNotYaz();
     fotoGoster();
     $('dlg-soy-kisi').showModal();
     $('soy-f-ad').focus();
+  }
+  /* 0.6.0: düzenlerken soyadı değişince, kaydetmeden önce kimlerin soyadının da değişeceği yazılır */
+  function soyadNotYaz() {
+    const n = $('soy-f-soyad-not'), k = form && form.tur === 'duzenle' ? K.get(form.id) : null;
+    const L = k ? soyadYay(k, str($('soy-f-soyad').value), (document.querySelector('input[name="soy-f-c"]:checked') || {}).value || '') : [];
+    n.hidden = !L.length;
+    n.textContent = L.length ? `Kaydedince erkek soyundan gelenlerin ve aynı soyadını taşıyan eşlerinin soyadı da “${str($('soy-f-soyad').value)}” olur (${L.length} kişi): ${L.slice(0, 6).map((x) => x.ad || tamAd(x)).join(', ')}${L.length > 6 ? ` ve ${L.length - 6} kişi daha` : ''}. Başka soyadı yazılmış olanlara dokunulmaz.` : '';
   }
   function fotoGoster() {
     const kutu = $('soy-foto-on');
@@ -3259,8 +3346,12 @@ window.AnahtarSoy = (() => {
     v.yer = yerBirlestir(v.il, v.ilce);
     const yaz = new Map(); // değişen kayıtlar
     let yeni;
+    let yayilan = 0;
     if (form.tur === 'duzenle') {
-      yeni = { ...K.get(form.id), ...v };
+      const eski = K.get(form.id);
+      yeni = { ...eski, ...v };
+      /* 0.6.0: soyadı değiştiyse erkek soyundan gelenlerde de güncellenir (bkz. soyadYay) */
+      for (const x of soyadYay(eski, v.soyad, v.c)) { yaz.set(x.id, { ...x, soyad: v.soyad }); yayilan++; }
     } else {
       yeni = { id: ON + crypto.randomUUID(), anne: '', baba: '', es: [], ben: form.tur === 'ben', ...v };
       const k = K.get(form.kisi);
@@ -3303,7 +3394,8 @@ window.AnahtarSoy = (() => {
       yenile();
       if (tur !== 'duzenle') butunu(false); // ağaç büyüdü: önce bütünü, sonra yeni kişi
       sec(yeni.id);
-      api.bildir(tur === 'duzenle' ? 'Kaydedildi' : `${tamAd(yeni)} ağaca eklendi`);
+      if (yayilan) api.bildir(`Kaydedildi. Soyadı ${yayilan} kişide daha “${yeni.soyad}” oldu (erkek soyu ve eşleri). Geri almak için: Ayar › Geçmiş.`, 5600);
+      else api.bildir(tur === 'duzenle' ? 'Kaydedildi' : `${tamAd(yeni)} ağaca eklendi`);
       if (eksikAkis) { eksikAkis = false; if (eksikler().length) eksikAc(); else api.bildir('Eksik bilgi kalmadı'); }
     } catch { $('soy-form-hata').textContent = 'Kaydedilemedi.'; }
   }

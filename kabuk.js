@@ -568,6 +568,8 @@
     $('dlg-soy-ayar').addEventListener('close', () => { gcTum = false; gcOnay = 0; clearTimeout(gcZ); gecmisCiz(); });
     gecmisCiz();
     evCiz(); // açılışta yalnız "Ağaca giriş" görünür; ağaç o düğmeyle açılır
+    /* 0.6.0: ağaç açıkken sayfa kendiliğinden yenilendiyse (telefonda aşağı çekme, belleğin boşaltılması) ana ekrana atılmaz */
+    try { if (sessionStorage.getItem('soyagacim-acik') === '1') window.AnahtarSoy.ac(); } catch { /* okunamıyor */ }
     esitCiz();
     /* eşitleme açıksa: açılışta, dakikada bir ve ekrana dönünce uzaktaki kopyaya bakılır (kapalıyken hiçbiri ağa çıkmaz) */
     esitle();

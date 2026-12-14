@@ -36,7 +36,7 @@
     <button type="button" class="btn primary" id="sa-ac" data-soy-ac>Ağaca giriş</button>
   </div>
   <p class="sa-not" id="sa-not">Kayıtların yalnız bu cihazda durur ve şifreli saklanır; hiçbir sunucuya gönderilmez.</p>
-  <p class="sa-surum">Sürüm 0.5.0</p>
+  <p class="sa-surum">Sürüm 0.6.0</p>
   <span class="sa-kusak alt" aria-hidden="true"></span>
 </main>
 
@@ -60,12 +60,14 @@
       <button type="button" id="soy-ayar" aria-haspopup="dialog" aria-pressed="false">Ayar</button>
       <button type="button" id="soy-tema" aria-label="Tablo rengini değiştir">Renk</button>
       <button type="button" id="soy-ses" aria-pressed="true">Ses</button>
-      <button type="button" id="soy-tam" aria-pressed="false">Tam sayfa</button>
+      <button type="button" id="soy-tam" aria-pressed="false" aria-label="Tam ekran: sekmeleri gizle">Tam ekran</button>
     </span>
   </div>
   <!-- v50: anahtar rol verilen kişinin ağacı açıkken görünür -->
   <div class="soy-bakis" id="soy-bakis" hidden><span id="soy-bakis-yazi"></span><button type="button" id="soy-bakis-don">Kendi ağacıma dön</button></div>
   <div class="soy-sahne g-tablo">
+    <!-- 0.6.0: tam ekranda başlık ve sekmeler kalkar; bu düğme geri getirir -->
+    <button type="button" class="soy-tam-don" id="soy-tam-don" aria-label="Tam ekrandan çık, sekmeleri göster" hidden>Sekmeler</button>
     <!-- tablo: kuşaklar yatay şeritlerdir, soy aşağıya doğru dallanır · v47: Dikey'de kuşaklar sütundur, kardeşler alt alta dizilir -->
     <div class="soy-tablo" id="soy-tablo" role="group" aria-label="Kuşak tablosu: sürükleyince kayar, kişiye dokununca kendi soyu açılır"><div class="soy-tablo-ic" id="soy-tablo-ic"></div></div>
     <div class="soy-yon" id="soy-yon" role="group" aria-label="Tablo yönü">
@@ -117,6 +119,7 @@
       <label>Ad<input type="text" id="soy-f-ad" autocomplete="off" autocapitalize="words" maxlength="60"></label>
       <label>Soyad<input type="text" id="soy-f-soyad" autocomplete="off" autocapitalize="words" maxlength="60"></label>
     </div>
+    <p class="soy-f-yay" id="soy-f-soyad-not" aria-live="polite" hidden></p>
     <div class="soy-cins" role="radiogroup" aria-label="Cinsiyet">
       <label><input type="radio" name="soy-f-c" value="e"><span>Erkek</span></label>
       <label><input type="radio" name="soy-f-c" value="k"><span>Kadın</span></label>
