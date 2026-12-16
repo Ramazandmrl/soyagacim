@@ -1053,7 +1053,8 @@ window.AnahtarSoy = (() => {
     /* v49: bilgisi eksik kişiler · hızlı girişten eksikler listesine geçiş */
     $('soy-eksik').addEventListener('click', () => { dokundu(); eksikGor = !eksikGor; if (eksikGor) { aileGor = false; coklu = false; secilenler = []; cokluIsaretle(); } $('soy-liste-ic').scrollTop = 0; listeCiz(); });
     $('soy-h-eksik').addEventListener('click', () => { $('dlg-soy-hizli').close(); eksikAc(); });
-    $('soy-hk-ac').addEventListener('click', hikayeAc);
+    $('soy-hk-ac').addEventListener('click', () => hikayeAc('samb'));
+    $('soy-hk-boy').addEventListener('click', () => hikayeAc('boy'));
     $('soy-hk-geri').addEventListener('click', () => hikayeGit(-1));
     $('soy-hk-ileri').addEventListener('click', () => hikayeGit(1));
     $('soy-hk-dinle').addEventListener('click', hikayeOyna);
@@ -2331,7 +2332,7 @@ window.AnahtarSoy = (() => {
   /* Haritadaki düğmeden ve kök yerin kartından açılır. Sekiz kısa durak; her dokunuşta bir durak.
      Kaynak: Vikipedi (Bayat boyu, Besni, Şambayat, Ma'mûretü'l-Azîz Vilayeti maddeleri) ve DergiPark'taki Dulkadirli
      Türkmenleri çalışmaları; metin kendi cümlelerimizle yazıldı. Çizimler özgündür, kodla çizilir; indirilen görsel yoktur. */
-  const SHK = [
+  const SHK_SAMB = [
     { cag: 'Destan çağı', ad: 'Oğuz’un yirmi dört boyu', yazi: ['Bayat, Oğuzların yirmi dört boyundan biridir.', 'Bozok kolundan, Gün Han’ın soyundan sayılır.', 'Adı “varlıklı, devletli” anlamına gelir.'] },
     { cag: '11. yüzyıl', ad: 'Batıya göç', yazi: ['Oğuz boyları Selçuklularla birlikte batıya yürüdü.', 'Büyük boylar bölünerek ayrı yerlere yerleştirildi.', 'Bayat adı bu yüzden Anadolu’nun dört yanında köylerde yaşar.'] },
     { cag: '14.–16. yüzyıl', ad: 'Şam Bayadı', yazi: ['Bayatların bir kolu kışı Şam, Halep, Kilis ve Antep arasında geçirirdi.', 'Yazın Bozok yaylalarına çıkardı.', 'Kışlağının adıyla “Şam Bayadı” diye anıldı.'] },
@@ -2340,6 +2341,19 @@ window.AnahtarSoy = (() => {
     { cag: 'Osmanlı yüzyılları', ad: 'Göçten köye', yazi: ['Konargöçer obalar zamanla kışlaklarında kalıp toprağı ekmeye başladı.', 'Osmanlı kayıtlarında Behisni kazasının nahiyeleri arasında “Şam Bayadı” adı geçer.', 'Ad, dilden dile Şambayat’a döndü.'] },
     { cag: '1968', ad: 'Belde', yazi: ['28 Aralık 1968’de belediye kuruldu; Şambayat belde oldu.', 'Adıyaman’a 30, Besni’ye 20 kilometre uzaklıktadır.', 'Eski Besni de 1950 ile 1965 arasında bugünkü yerine taşınmıştı.'] },
     { cag: 'Bugün', ad: 'Kök ve dallar', yazi: [] }, // sayılar kayıtlardan gelir
+  ];
+  /* 0.7.0 · Bayat boyu: haritada Şambayat düğmesinin altındaki düğmeden ve kök yerin kartından, aynı pencerede açılır.
+     Bilgiler: Faruk Sümer, "Bayat", TDV İslâm Ansiklopedisi. Metin kendi cümlelerimizle özetlendi, maddeden alıntı yoktur;
+     maddenin "muhtemel", "mümkün" dediği yerler öyle bırakıldı. */
+  const SHK_BOY = [
+    { cag: 'Destan çağı', ad: 'Adı ve damgası', yazi: ['Kâşgarlı Mahmud, Oğuz boylarını sayarken Bayat’ı dokuzuncu sıraya koyar ve damgasını çizer.', 'Reşîdüddin onu Bozok kolunda gösterir; adını devleti ve nimeti bol diye açıklar.', 'Üç kardeş boyla ortak kutlu kuşu şahindir.'] },
+    { cag: 'Destan çağı', ad: 'Dede Korkut', yazi: ['Tarihçi Reşîdüddin’e göre Dede Korkut, Bayat boyundan Kara Hoca’nın oğludur.', 'Hükümdarların içinden çıkamadığı işler bu bilge ozanın öğüdüyle çözülürdü.', 'Bir başka eski anlatı ise onu Kayı boyundan sayar.'] },
+    { cag: 'Selçuklu çağı', ad: 'Anadolu’yu yurt tutanlar', yazi: ['Bayatlar Anadolu’ya kalabalık gruplarla gelip yerleşti.', '15. ve 16. yüzyılda onların adını taşıyan kırk iki yer vardı.', 'Bu yerler Fırat’tan Ege kıyılarına kadar uzanır.'] },
+    { cag: '13.–14. yüzyıl', ad: 'Moğol istilası', yazi: ['Seyhun boylarında kalan Bayatlar, Moğol istilası üzerine Anadolu’ya göçtü.', 'İstila buraya da ulaşınca Memlük ülkesine, Kuzey Suriye’ye geçtiler.', 'Orada Avşar ve Beğdili boylarıyla birlikte Bozok kolunu oluşturdular.'] },
+    { cag: '14.–15. yüzyıl', ad: 'Dulkadir ve Bozok', yazi: ['1337’de kurulan Dulkadir Beyliği’nin kurucuları büyük ihtimalle Bayatlardı.', 'Maraş ve Elbistan’ın yeniden yurt tutulmasında payları oldu.', 'Yozgat yöresine yerleşen kol, kışı Suriye’de geçirdiği için Şam Bayatı diye anıldı.'] },
+    { cag: '15.–17. yüzyıl', ad: 'İran’a gidenler', yazi: ['Akkoyunlu fethiyle büyük bir kol İran’a göçtü; Hemedan yakınında cins atlar yetiştirdi.', 'Şah Abbas, bir arada durmalarını sakıncalı bulup onları dağıttı.', 'İran’ı 1925’e kadar yöneten Kaçar hanedanının Şam Bayatı’ndan çıkmış olması mümkündür.'] },
+    { cag: '17.–19. yüzyıl', ad: 'Pehlivanlı ve Reyhanlı', yazi: ['Anadolu’da kalan obalar iki güçlü kardeş obanın çevresinde toplandı: Pehlivanlı ve Reyhanlı.', 'Pehlivanlıların çoğu Yozgat ile Ankara arasına yerleşti.', 'Reyhanlılar 1865’te Amik Ovası’nda yerleşti; Reyhanlı kasabası böyle doğdu.'] },
+    { cag: 'Miras', ad: 'Bayat’tan kalanlar', yazi: ['Büyük şair Fuzûlî de Bayat boyundandır.', 'Azerbaycan’da âşıkların sazla söylediği bayatî türküleri adını bu boydan alır.', 'Bayatların yetiştirdiği atlar İran’da ve Irak’ta en beğenilen atlardandı.'] },
   ];
   /* 0.2.0 · iki anlatım, Ayar'dan ve pencerenin üstünden seçilir:
      "sahne": her durak tam boy bir tablodur (sahne.js), yavaşça yaklaşır.
@@ -2353,10 +2367,11 @@ window.AnahtarSoy = (() => {
   const HKY = {
     dogu: [44.7, 39.7], sivas: [37.02, 39.75], ankara: [32.85, 39.93], bayatC: [34.26, 40.65], bayatA: [30.92, 38.98],
     halep: [37.16, 36.2], kilis: [37.12, 36.72], antep: [37.38, 37.06], bozok: [34.81, 39.82],
+    iran: [44.9, 38.2], firat: [38.8, 38.7], ege: [27.1, 38.4], reyhanli: [36.57, 36.27], kerkuk: [44.39, 35.47],
     maras: [36.94, 37.58], elbistan: [37.2, 38.2], besni: [37.86, 37.69], adiyaman: [38.28, 37.76], samb: [38.04676, 37.68441],
   };
   /* y: yollar [nereden, nereye] · n: adıyla gösterilen yerler · o: yaklaşılacak yerler (yoksa bütün harita) */
-  const HK_HARITA = [
+  const HARITA_SAMB = [
     { y: [['dogu', 'sivas'], ['sivas', 'ankara']], n: [['dogu', 'Oğuz yurdu doğuda'], ['ankara', 'Anadolu']] },
     { y: [['dogu', 'sivas'], ['sivas', 'bayatC'], ['sivas', 'ankara'], ['sivas', 'antep']], n: [['bayatC', 'Bayat · Çorum'], ['ankara', 'Batıya'], ['antep', 'Antep']] },
     { y: [['halep', 'bozok'], ['antep', 'bozok']], n: [['halep', 'Halep · kışlak'], ['antep', 'Antep'], ['bozok', 'Bozok · yaylak']], o: ['halep', 'bozok', 'antep'] },
@@ -2366,6 +2381,25 @@ window.AnahtarSoy = (() => {
     { y: [['samb', 'adiyaman'], ['samb', 'besni']], n: [['adiyaman', 'Adıyaman · 30 km'], ['besni', 'Besni · 20 km'], ['samb', 'Şambayat']], o: ['besni', 'samb', 'adiyaman'] },
     null, // bugün: yerler kayıtlardan gelir
   ];
+  const HARITA_BOY = [
+    { y: [['dogu', 'sivas'], ['sivas', 'ankara']], n: [['dogu', 'Oğuz yurdu doğuda'], ['ankara', 'Anadolu']] },
+    { y: [], n: [['dogu', 'Oğuz yurdu doğuda']] },
+    { y: [['dogu', 'firat'], ['firat', 'ankara'], ['ankara', 'ege']], n: [['firat', 'Fırat'], ['ege', 'Ege kıyısı']] },
+    { y: [['dogu', 'sivas'], ['sivas', 'halep']], n: [['dogu', 'Seyhun boylarından'], ['sivas', 'Anadolu'], ['halep', 'Kuzey Suriye']] },
+    { y: [['halep', 'maras'], ['maras', 'elbistan'], ['halep', 'bozok']], n: [['halep', 'Kuzey Suriye · kışlak'], ['maras', 'Maraş'], ['elbistan', 'Elbistan'], ['bozok', 'Bozok · Yozgat']], o: ['halep', 'bozok', 'elbistan'] },
+    { y: [['bozok', 'iran'], ['halep', 'iran']], n: [['bozok', 'Bozok'], ['halep', 'Kuzey Suriye'], ['iran', 'İran’a']] },
+    { y: [['bozok', 'ankara'], ['sivas', 'reyhanli']], n: [['bozok', 'Yozgat · Pehlivanlı'], ['ankara', 'Ankara'], ['reyhanli', 'Reyhanlı']], o: ['ankara', 'sivas', 'reyhanli'] },
+    { y: [], n: [['bayatC', 'Bayat · Çorum'], ['bayatA', 'Bayat · Afyon'], ['kerkuk', 'Kerkük Bayatları']] },
+  ];
+  /* iki hikâye aynı pencereyi kullanır. resim: her durağın tablosu (sahne.js sırası), eksi değer aynalanmış tablo (kervan
+     doğuya yürür) · ses: kayıt sağlamaları, on: kayıt dosyalarının ön adı · bugun: son durak aile kayıtlarından kurulur */
+  const HIKAYE = {
+    samb: { baslik: 'Şambayat’ın hikâyesi', durak: SHK_SAMB, harita: HARITA_SAMB, resim: [0, 1, 2, 3, 4, 5, 6, 7], bugun: true, on: 'sb', ses: [3380590383, 2441455839, 4246267026, 1150077098, 3257537276, 146823015, 792666905],
+      kaynak: 'Kaynak: Vikipedi ve DergiPark; özetlenerek yazıldı. Adın Şam Bayadı obasından geldiği eski yer adı kayıtlarına dayanır, kesin bir belge değildir.' },
+    boy: { baslik: 'Bayat boyu', durak: SHK_BOY, harita: HARITA_BOY, resim: [8, 9, 10, 11, 3, 12, 13, 14], bugun: false, on: 'bb', ses: [2314734253, 698025884, 1883075063, 3479712653, 4283537334, 2666437186, 2643921041, 1112439693],
+      kaynak: 'Kaynak: Faruk Sümer, “Bayat”, TDV İslâm Ansiklopedisi; kendi cümlelerimizle özetlendi.' },
+  };
+  let hkHik = HIKAYE.samb;
   /* son durak: ağaçtaki kişi ve yer sayıları (kilitlenince silinir) */
   function hikayeBugun() {
     const sag = [...K.values()].filter((k) => !k.vt), yer = new Set(sag.map((k) => duz(k.il || k.yer || '')).filter(Boolean));
@@ -2374,7 +2408,7 @@ window.AnahtarSoy = (() => {
     c.push('Hepsinin dalı bu kökten çıkıyor.');
     return { c, yer: yer.size };
   }
-  const hikayeYazi = (no) => (no === SHK.length - 1 ? hikayeBugun().c : SHK[no].yazi);
+  const hikayeYazi = (no) => (hkHik.bugun && no === hkHik.durak.length - 1 ? hikayeBugun().c : hkHik.durak[no].yazi);
   /* son durağın haritası: hayatta olanların yaşadığı yerler, en kalabalık yedisi adıyla */
   function hikayeBugunYer() {
     const say = new Map();
@@ -2386,7 +2420,9 @@ window.AnahtarSoy = (() => {
   function hikayeSahne() {
     const r = $('soy-hk-resim'), w = r.clientWidth, h = r.clientHeight, a = $('soy-hk-ates');
     if (!w || !h || !window.SoySahne) return;
-    const s = window.SoySahne.ciz($('soy-hk-tuval'), hkNo, w, h, { n: sinirla(hikayeBugun().yer || 5, 3, 9) });
+    const tablo = hkHik.resim[hkNo];
+    $('soy-hk-tuval').classList.toggle('ters', tablo < 0);
+    const s = window.SoySahne.ciz($('soy-hk-tuval'), Math.abs(tablo), w, h, { n: sinirla(hikayeBugun().yer || 5, 3, 9) });
     a.hidden = !s.ates;
     if (s.ates) { a.style.left = (s.ates[0] * 100).toFixed(2) + '%'; a.style.top = (s.ates[1] * 100).toFixed(2) + '%'; }
     r.classList.remove('kb', 'kb2'); void r.offsetWidth; r.classList.add(hkNo % 2 ? 'kb2' : 'kb'); // her durakta yavaş yaklaşma yeniden başlar
@@ -2405,7 +2441,7 @@ window.AnahtarSoy = (() => {
   }
   /* durağın yerleri, yolları ve bakılacak çerçeve; resim hazır olunca bir kez hesaplanır */
   function hkDurak(w, h) {
-    const S = HKH.S, A = arazi(), veri = HK_HARITA[hkNo] || hikayeBugunYer(), yer = (a) => (typeof a === 'string' ? (a === 'samb' ? [YERLER[KOK].lon, YERLER[KOK].lat] : HKY[a]) : a);
+    const S = HKH.S, A = arazi(), veri = hkHik.harita[hkNo] || hikayeBugunYer(), yer = (a) => (typeof a === 'string' ? (a === 'samb' ? [YERLER[KOK].lon, YERLER[KOK].lat] : HKY[a]) : a);
     const D = { no: hkNo, w, h, alt: $('soy-hk-alt').offsetHeight, Y: [], N: [] };
     for (const [a, b] of veri.y) D.Y.push(A.yay(S, yer(a), yer(b), 0.26));
     for (const [a, ad] of veri.n) { const p = yer(a), g = S.nokta(p[0], p[1], 0.006); D.N.push({ ad, x: g[0], y: g[1], kok: a === 'samb', lx: 0, ly: 0 }); }
@@ -2489,17 +2525,17 @@ window.AnahtarSoy = (() => {
     const harita = hkKip === 'harita' && !!arazi();
     $('soy-hk-resim').classList.toggle('harita', harita);
     hkT0 = performance.now();
-    if (harita) { $('soy-hk-ates').hidden = true; $('soy-hk-resim').classList.remove('kb', 'kb2'); if (!hkKare) hkKare = requestAnimationFrame(hkKareCiz); }
+    if (harita) { $('soy-hk-tuval').classList.remove('ters'); $('soy-hk-ates').hidden = true; $('soy-hk-resim').classList.remove('kb', 'kb2'); if (!hkKare) hkKare = requestAnimationFrame(hkKareCiz); }
     else hikayeSahne();
   }
   function hikayeCiz() {
-    const s = SHK[hkNo], son = hkNo === SHK.length - 1, yazi = $('soy-hk-yazi'), nok = $('soy-hk-noktalar');
-    yazi.replaceChildren(el('small', '', `${hkNo + 1} / ${SHK.length} · ${s.cag}`), el('h3', '', s.ad));
+    const s = hkHik.durak[hkNo], son = hkNo === hkHik.durak.length - 1, yazi = $('soy-hk-yazi'), nok = $('soy-hk-noktalar');
+    yazi.replaceChildren(el('small', '', `${hkNo + 1} / ${hkHik.durak.length} · ${s.cag}`), el('h3', '', s.ad));
     for (const c of hikayeYazi(hkNo)) yazi.appendChild(el('p', '', c));
-    if (son) yazi.appendChild(el('p', 'not', 'Kaynak: Vikipedi ve DergiPark; özetlenerek yazıldı. Adın Şam Bayadı obasından geldiği eski yer adı kayıtlarına dayanır, kesin bir belge değildir.'));
-    if (son && HK_SES.some((_, i) => hkKayitVar(i))) yazi.appendChild(el('p', 'not', '“Dinle”: ilk yedi durak kayıtlı sestir (yapay zekâ ile üretildi). Bu durak, kayıtların cihazdan çıkmaması için cihazın sesiyle okunur.'));
+    if (son) yazi.appendChild(el('p', 'not', hkHik.kaynak + (hkHik.bugun ? '' : ' Resimler temsilîdir.' + (hkKayitVar(hkNo) ? ' Ses kaydı yapay zekâ ile üretildi.' : ''))));
+    if (son && hkHik.bugun && hkHik.ses.some((_, i) => hkKayitVar(i))) yazi.appendChild(el('p', 'not', '“Dinle”: ilk yedi durak kayıtlı sestir (yapay zekâ ile üretildi). Bu durak, kayıtların cihazdan çıkmaması için cihazın sesiyle okunur.'));
     nok.replaceChildren();
-    SHK.forEach((x, i) => { const li = el('li', i === hkNo ? 'simdi' : i < hkNo ? 'gecti' : ''); li.setAttribute('aria-label', `${i + 1}. durak: ${x.ad}${i === hkNo ? ' (şimdi)' : ''}`); nok.appendChild(li); });
+    hkHik.durak.forEach((x, i) => { const li = el('li', i === hkNo ? 'simdi' : i < hkNo ? 'gecti' : ''); li.setAttribute('aria-label', `${i + 1}. durak: ${x.ad}${i === hkNo ? ' (şimdi)' : ''}`); nok.appendChild(li); });
     $('soy-hk-geri').disabled = !hkNo;
     $('soy-hk-ileri').textContent = son ? 'Bitti' : 'İleri';
     for (const kip of HK_KIP) $('soy-hk-k-' + kip).setAttribute('aria-pressed', String(kip === hkKip));
@@ -2510,28 +2546,27 @@ window.AnahtarSoy = (() => {
     const d = $('soy-hk-dinle');
     d.textContent = hkOynuyor ? 'Durdur' : 'Dinle'; d.setAttribute('aria-pressed', String(hkOynuyor));
   }
-  /* Kayıtlı anlatım: ilk yedi durak ses/sb1.mp3 … sb7.mp3 dosyalarından çalınır (uygulama sahibinin kendi sesinin
+  /* Kayıtlı anlatım: Şambayat’ın ilk yedi durağı ses/sb1.mp3 … sb7.mp3, Bayat boyunun sekiz durağı ses/bb1.mp3 … bb8.mp3 dosyalarından çalınır (uygulama sahibinin kendi sesinin
      kopyasıyla, yapay zekâ ile üretilmiş kayıtlar). Kayıt yalnız durağın metni kayıtta okunan metinle aynıysa kullanılır
-     (HK_SES: "durak adı. durak yazısı" metninin sağlaması); metin değiştiyse, dosya yoksa ya da çalınamıyorsa durağı
+     (HIKAYE.*.ses: "durak adı. durak yazısı" metninin sağlaması); metin değiştiyse, dosya yoksa ya da çalınamıyorsa durağı
      cihazın sesi okur. Son durak aile kayıtlarından kurulur: dışarıda seslendirilmedi, hep cihazın sesiyle okunur. */
-  const HK_SES = [3380590383, 2441455839, 4246267026, 1150077098, 3257537276, 146823015, 792666905];
   const hkSaglama = (x) => { let h = 5381; for (let i = 0; i < x.length; i++) h = (h * 33 + x.charCodeAt(i)) >>> 0; return h; };
-  const hkKayitVar = (no) => no < HK_SES.length && hkSaglama(SHK[no].ad + '. ' + SHK[no].yazi.join(' ')) === HK_SES[no];
+  const hkKayitVar = (no) => no < hkHik.ses.length && hkSaglama(hkHik.durak[no].ad + '. ' + hkHik.durak[no].yazi.join(' ')) === hkHik.ses[no];
   const hkTampon = new Map();
   let hkKaynak = null;
   function hkKayitSus() { const k = hkKaynak; hkKaynak = null; if (k) { try { k.onended = null; k.stop(); } catch { /* durmuş */ } } }
   async function hkKayitCal(no, j, bitince) { // true: kayıt çalıyor (ya da bu arada durduruldu); false: cihaz sesi okusun
-    const ac = sesBagi();
+    const ac = sesBagi(), dosya = `ses/${hkHik.on}${no + 1}.mp3`;
     if (!ac) return false;
     try {
       if (ac.state === 'suspended') await ac.resume();
-      let t = hkTampon.get(no);
+      let t = hkTampon.get(dosya);
       if (!t) {
-        const y = await fetch(`ses/sb${no + 1}.mp3`);
+        const y = await fetch(dosya);
         if (!y.ok) return false;
         const ham = await y.arrayBuffer();
         t = await new Promise((ok, hata) => ac.decodeAudioData(ham, ok, hata));
-        hkTampon.set(no, t);
+        hkTampon.set(dosya, t);
       }
       if (j !== hkJeton || !hkOynuyor) return true;
       hkKayitSus();
@@ -2550,14 +2585,14 @@ window.AnahtarSoy = (() => {
     hkOynuyor = false; hikayeDinleYaz();
   }
   function hikayeOku() {
-    const j = ++hkJeton, metin = [SHK[hkNo].ad + '.', ...hikayeYazi(hkNo)], uzunluk = metin.join(' ').length;
+    const j = ++hkJeton, metin = [hkHik.durak[hkNo].ad + '.', ...hikayeYazi(hkNo)], uzunluk = metin.join(' ').length;
     let bir = false;
     clearTimeout(hkZ);
     hkKayitSus(); sesSus();
     const bitince = () => {
       if (bir || j !== hkJeton || !hkOynuyor) return;
       bir = true; clearTimeout(hkZ);
-      if (hkNo === SHK.length - 1) { hikayeDur(); return; }
+      if (hkNo === hkHik.durak.length - 1) { hikayeDur(); return; }
       hkZ = setTimeout(() => { if (j !== hkJeton || !hkOynuyor) return; hkNo++; hikayeCiz(); hikayeOku(); }, 900);
     };
     const cihaz = () => {
@@ -2575,8 +2610,8 @@ window.AnahtarSoy = (() => {
   }
   function hikayeGit(yon) {
     if (api) api.dokun();
-    if (yon > 0 && hkNo === SHK.length - 1) { $('dlg-soy-hikaye').close(); return; }
-    hkNo = sinirla(hkNo + yon, 0, SHK.length - 1);
+    if (yon > 0 && hkNo === hkHik.durak.length - 1) { $('dlg-soy-hikaye').close(); return; }
+    hkNo = sinirla(hkNo + yon, 0, hkHik.durak.length - 1);
     hikayeCiz();
     if (hkOynuyor) hikayeOku(); // dinlerken elle geçilirse yeni durak okunur
   }
@@ -2585,9 +2620,11 @@ window.AnahtarSoy = (() => {
     try { localStorage.setItem('soyagacim-hikaye', hkKip); } catch { /* saklanamıyor */ }
     if ($('dlg-soy-hikaye').open) hikayeCiz();
   }
-  function hikayeAc() {
+  function hikayeAc(hangi) {
     if (!api || !api.acik()) return;
     api.dokun();
+    hkHik = HIKAYE[hangi] || HIKAYE.samb;
+    $('soy-hk-baslik').textContent = hkHik.baslik;
     hkNo = 0; hkSessiz = false; HKD = null;
     if (!$('dlg-soy-hikaye').open) $('dlg-soy-hikaye').showModal();
     hikayeDinleYaz();
@@ -2644,7 +2681,11 @@ window.AnahtarSoy = (() => {
     yazi.append(el('h3', '', n.ad), el('p', 'soy-omur', alt.filter(Boolean).join(' · ')));
     bas.appendChild(yazi);
     kutu.append(kapat, bas);
-    if (n.key === KOK) kutu.appendChild(dugme('btn primary soy-hk-kart', 'Şambayat’ın hikâyesini aç', hikayeAc));
+    if (n.key === KOK) {
+      const iki = el('div', 'soy-hk-iki');
+      iki.append(dugme('btn primary soy-hk-kart', 'Şambayat’ın hikâyesini aç', () => hikayeAc('samb')), dugme('btn soy-hk-kart boy', 'Bayat boyunu aç', () => hikayeAc('boy')));
+      kutu.appendChild(iki);
+    }
     if (!dis) {
       const ozet = el('div', 'soy-yer-ozet');
       for (const [sayi, ad] of [[sag.length, 'yaşıyor'], [dogan.length, 'burada doğdu'], [olmus.length, 'vefat etti']]) { const d = el('div', sayi ? '' : 'bos'); d.append(el('b', '', String(sayi)), el('span', '', ad)); ozet.appendChild(d); }

@@ -100,7 +100,13 @@ dialog.soy-pencere.tam .soy-sahne { animation: soy-tam-ac .34s cubic-bezier(.2, 
 .soy-bos { display: flex; flex-direction: column; gap: 8px; }
 
 /* ---- harita görünümü düğmesi ve 3B görünümlerde yer işaretleri */
-.soy-hr-tur { position: absolute; left: 10px; top: 54px; z-index: 2; min-height: 0; padding: 7px 13px 7px 11px; border: 1.5px solid #f2c14e; border-radius: 999px; background: color-mix(in srgb, var(--sa-k) 86%, transparent); color: #ffe9b0; box-shadow: 0 5px 14px rgba(0, 0, 0, .35); font: 700 .8rem/1.2 system-ui, "Segoe UI", sans-serif; cursor: pointer; }
+/* 0.7.0 · Bayat boyu düğmesi Şambayat düğmesinin hemen altında; harita görünümü düğmesi bir sıra aşağı indi */
+.soy-hk-ac.boy { top: 54px; background: linear-gradient(135deg, #1f3f9a, #0f8f8a); }
+.soy-hk-iki { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 10px; }
+.soy-hk-iki .soy-hk-kart { margin: 0; }
+.soy-hk-kart.boy { border-color: #1f3f9a; background: #1f3f9a; color: #fff; }
+#soy-hk-tuval.ters { transform: scaleX(-1); }
+.soy-hr-tur { position: absolute; left: 10px; top: 98px; z-index: 2; min-height: 0; padding: 7px 13px 7px 11px; border: 1.5px solid #f2c14e; border-radius: 999px; background: color-mix(in srgb, var(--sa-k) 86%, transparent); color: #ffe9b0; box-shadow: 0 5px 14px rgba(0, 0, 0, .35); font: 700 .8rem/1.2 system-ui, "Segoe UI", sans-serif; cursor: pointer; }
 .soy-hr-tur::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 7px; border: 2px solid #f2c14e; border-radius: 3px; transform: rotate(45deg) scale(.82); vertical-align: -1px; }
 .soy-hr-tur:active { transform: translateY(1px); }
 #soy-harita:not([data-tur="duz"]) .soy-yer i { border-color: #ffe08a; background: var(--sa-v); box-shadow: 0 0 0 3px rgba(255, 208, 96, .3), 0 4px 12px rgba(0, 0, 0, .55); }
