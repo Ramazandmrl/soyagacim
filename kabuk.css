@@ -326,4 +326,17 @@ button.soy-kd-k { cursor: pointer; }
 .soy-hk-alt .soy-hk-noktalar li { width: 7px; height: 7px; }
 .soy-hk-alt .soy-hk-noktalar li.simdi { width: 20px; }
 /* 0.8.0 · kartın koyu başlığında vefat edenin yuvarlağı: harfler okunsun */
-.soy-kim .soy-av.vefat.bos { background: #fff6df; }
+.soy-kim .soy-av.vefat.bos, .soy-ap-ben .soy-av.vefat.bos { background: #fff6df; }
+
+/* 0.9.0 · gerçek harita: çizim tuvalinin altında durur; kişiler ve yol üstteki tuvalde kalır */
+.soy-gercek { position: absolute; inset: 0; overflow: hidden; background: #f6dc8c; opacity: 0; pointer-events: none; }
+.soy-harita.gercek .soy-gercek { opacity: 1; }
+.soy-gercek .maplibregl-canvas { position: absolute; left: 0; top: 0; }
+.soy-hr-kaynak { display: none; position: absolute; left: 6px; bottom: 6px; z-index: 1; margin: 0; padding: 2px 8px; border-radius: 999px; background: rgba(255, 250, 232, .88); color: #3a1f08; font: 500 10.5px/1.5 system-ui, "Segoe UI", sans-serif; }
+.soy-hr-kaynak a { color: inherit; text-decoration: none; }
+.soy-hr-kaynak a:hover, .soy-hr-kaynak a:focus-visible { text-decoration: underline; }
+.soy-harita.gercek .soy-hr-kaynak { display: block; }
+.soy-yer[hidden] { display: none; }
+.soy-yer-is { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.soy-yer-is .soy-hk-kart { margin: 0; }
+.soy-google { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }

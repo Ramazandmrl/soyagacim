@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://gist.githubusercontent.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https://tiles.openfreemap.org; connect-src 'self' https://api.github.com https://gist.githubusercontent.com https://tiles.openfreemap.org; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#4c0c21">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -36,7 +36,7 @@
     <button type="button" class="btn primary" id="sa-ac" data-soy-ac>Ağaca giriş</button>
   </div>
   <p class="sa-not" id="sa-not">Kayıtların yalnız bu cihazda durur ve şifreli saklanır; hiçbir sunucuya gönderilmez.</p>
-  <p class="sa-surum">Sürüm 0.8.0</p>
+  <p class="sa-surum">Sürüm 0.9.0</p>
   <span class="sa-kusak alt" aria-hidden="true"></span>
 </main>
 
@@ -81,9 +81,12 @@
     <div class="soy-etiketler" id="soy-etiketler" role="group" aria-label="Ağaçtaki kişiler: sürükleyince ağaç döner, kişiye dokununca kartı açılır" hidden></div>
     <!-- harita: ağaç Şambayat'tan büyür, dallar yaşanan yerlere uzanır -->
     <div class="soy-harita" id="soy-harita" hidden>
+      <!-- 0.9.0: gerçek harita (gercek.js); açıkken çizim haritanın yerini alır -->
+      <div class="soy-gercek" id="soy-gercek" aria-hidden="true"></div>
       <canvas id="soy-harita-tuval" aria-hidden="true"></canvas>
       <div class="soy-yerler" id="soy-yerler" role="group" aria-label="Haritadaki yerler: yere dokununca orada yaşayanlar açılır"></div>
       <button type="button" class="soy-hk-ac" id="soy-hk-ac">Bayattan Şambayata</button>
+      <p class="soy-hr-kaynak" id="soy-hr-kaynak"><a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a> Veri: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a></p>
     </div>
     <svg class="soy-bag yok" id="soy-bag" aria-hidden="true"><path class="sis"/><path class="oz"/></svg>
     <p class="soy-ipucu" id="soy-ipucu"></p>
@@ -225,6 +228,9 @@
     </div>
     <h3 class="soy-ay-alt" id="soy-ay-renk-b">Renk</h3>
     <div class="soy-ay-renk" id="soy-ay-renk" role="group" aria-labelledby="soy-ay-renk-b"></div>
+    <h3 class="soy-ay-alt" id="soy-ay-harita-b">Harita</h3>
+    <div class="soy-ay-secim" id="soy-ay-harita" role="group" aria-labelledby="soy-ay-harita-b"></div>
+    <p class="soy-h-not">Gerçek harita OpenFreeMap hizmetinden gelir: hizmet internet adresini ve haritada baktığın bölgeyi görür. Adlar ve kayıtlar gönderilmez. İnternet yoksa çizim harita açılır.</p>
     <h3 class="soy-ay-alt" id="soy-ay-hikaye-b">Hikâye anlatımı</h3>
     <div class="soy-ay-secim" id="soy-ay-hikaye" role="group" aria-labelledby="soy-ay-hikaye-b"></div>
     <h3 class="soy-ay-alt">Yedek</h3>
@@ -340,6 +346,7 @@
 <script defer src="arazi.js"></script>
 <script defer src="yerlesim.js"></script>
 <script defer src="sahne.js"></script>
+<script defer src="gercek.js"></script>
 <script defer src="soy.js"></script>
 <script defer src="kabuk.js"></script>
 </body>
