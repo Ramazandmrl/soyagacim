@@ -8,7 +8,7 @@ Ailenin soyağacını tutan uygulama: kuşak tablosu, üç boyutlu ağaç, Türk
 - Harita görünümü, açıkken OpenFreeMap hizmetinden (OpenStreetMap verisi) harita parçaları alır; adlar ve kayıtlar gönderilmez. Ayarlar’dan kapatılabilir. Açılış ekranındaki Şambayat çizimi OpenStreetMap verisinden yapılmıştır (© OpenStreetMap katkıcıları).
 - Bu depoda kişi kaydı, ad ya da fotoğraf yoktur; yalnız uygulamanın dosyaları vardır.
 
-Sürüm 10 (0.10.0, deneme yayını).
+Sürüm 11 (0.11.0, deneme yayını).
 
 © 2026. Tüm hakları saklıdır. Bu depo, uygulamanın telefonda denenebilmesi için yayımlanmıştır; izinsiz kopyalanamaz, dağıtılamaz ya da satılamaz.
 
