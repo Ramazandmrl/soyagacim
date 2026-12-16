@@ -1115,7 +1115,7 @@ window.AnahtarSoy = (() => {
     /* v49: bilgisi eksik kişiler · hızlı girişten eksikler listesine geçiş */
     $('soy-eksik').addEventListener('click', () => { dokundu(); eksikGor = !eksikGor; if (eksikGor) { aileGor = false; coklu = false; secilenler = []; suz = ''; cokluIsaretle(); } listeCiz(); listeBasi(); });
     $('soy-h-eksik').addEventListener('click', () => { $('dlg-soy-hizli').close(); eksikAc(); });
-    for (const id of ['soy-hk-ac', 'sa-hikaye', 'soy-ay-hk']) $(id).addEventListener('click', () => hikayeAc()); // harita · giriş ekranı · Ayarlar
+    for (const id of ['soy-hk-ac', 'sa-hikaye', 'soy-ay-hk']) $(id).addEventListener('click', () => hikayeAc()); // alt menü · giriş ekranı · Ayarlar
     $('soy-hk-geri').addEventListener('click', () => hikayeGit(-1));
     $('soy-hk-ileri').addEventListener('click', () => hikayeGit(1));
     $('soy-hk-dinle').addEventListener('click', hikayeOyna);

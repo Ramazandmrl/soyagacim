@@ -43,15 +43,15 @@
   <button type="button" class="sa-damga" id="soy-ac" data-soy-ac aria-label="Ağaca giriş">
     <img src="img/damga.svg" alt="">
     <span class="sa-adet" id="soy-ac-adet"></span>
-    <span class="sa-surum">Sürüm 12</span>
+    <span class="sa-surum">Sürüm 13</span>
   </button>
   <h1>Soy Ağacım</h1>
   <p class="sa-soz">Kökün, dalların, hikâyen</p>
-  <!-- 0.12.0: hikâye giriş ekranından da izlenir -->
-  <button type="button" class="sa-hikaye" id="sa-hikaye" aria-haspopup="dialog"><i aria-hidden="true"></i><span><b>Bayad’dan Şambayata</b><small>Hikâyeyi izle</small></span></button>
   <p class="sa-durum" id="sa-durum" aria-live="polite">Açılıyor…</p>
   <div class="sa-dugmeler">
     <button type="button" class="btn primary" id="sa-ac" data-soy-ac>Ağaca giriş</button>
+    <!-- 0.13.0: hikâye, Ağaca giriş'in altında -->
+    <button type="button" class="sa-hikaye" id="sa-hikaye" aria-haspopup="dialog"><i aria-hidden="true"></i><span><b>Bayat Hikâyesi</b><small>Bayad’dan Şambayata</small></span></button>
   </div>
   <p class="sa-not" id="sa-not">Kayıtların yalnız bu cihazda durur ve şifreli saklanır; hiçbir sunucuya gönderilmez.</p>
   <p class="sa-kaynak">Tepeden Şambayat · harita verisi © OpenStreetMap</p>
@@ -74,6 +74,8 @@
     <button type="button" class="soy-kisiler" id="soy-herkes" aria-expanded="false" aria-controls="soy-liste" hidden><svg class="soy-im" aria-hidden="true"><use href="#i-kisiler"/></svg><span>Kişiler</span><b id="soy-herkes-adet"></b></button>
     <span class="soy-islem">
       <button type="button" id="soy-tum" aria-label="Bütün ağacı göster" title="Bütün ağacı göster"><svg class="soy-im" aria-hidden="true"><use href="#i-tumu"/></svg><span>Tümü</span></button>
+      <!-- 0.13.0: hikâye her görünümde (Tablo, 3B, Harita) menüden açılır -->
+      <button type="button" class="soy-hikaye" id="soy-hk-ac" aria-haspopup="dialog" title="Bayad’dan Şambayata"><i aria-hidden="true"></i><span>Bayat Hikâyesi</span></button>
       <button type="button" id="soy-ses" aria-pressed="true" title="Ses"><svg class="soy-im" aria-hidden="true"><use href="#i-ses"/></svg><svg class="soy-im" aria-hidden="true"><use href="#i-sessiz"/></svg><span>Ses</span></button>
       <button type="button" id="soy-tam" aria-pressed="false" aria-label="Tam ekran: menüyü gizle" title="Tam ekran"><svg class="soy-im" aria-hidden="true"><use href="#i-tam"/></svg><span>Tam ekran</span></button>
       <button type="button" id="soy-ayar" aria-haspopup="dialog" aria-pressed="false" aria-label="Ayarlar" title="Ayarlar"><svg class="soy-im" aria-hidden="true"><use href="#i-ayar"/></svg><span>Ayarlar</span></button>
@@ -110,7 +112,6 @@
       <!-- 0.10.0: yaklaştıkça netleşen adlar; mahallesi bulunanlar mahallesinin üstünde -->
       <div class="soy-evler" id="soy-evler" role="group" aria-label="Burada yaşayanlar: ada dokununca kartı açılır" hidden></div>
       <div class="soy-yerler" id="soy-yerler" role="group" aria-label="Haritadaki yerler: yere dokununca orada yaşayanlar açılır"></div>
-      <button type="button" class="soy-hk-ac" id="soy-hk-ac">Bayad’dan Şambayata</button>
       <p class="soy-hr-kaynak" id="soy-hr-kaynak"><a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a> Veri: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a></p>
     </div>
     <svg class="soy-bag yok" id="soy-bag" aria-hidden="true"><path class="sis"/><path class="oz"/></svg>
