@@ -43,10 +43,12 @@
   <button type="button" class="sa-damga" id="soy-ac" data-soy-ac aria-label="Ağaca giriş">
     <img src="img/damga.svg" alt="">
     <span class="sa-adet" id="soy-ac-adet"></span>
-    <span class="sa-surum">Sürüm 11</span>
+    <span class="sa-surum">Sürüm 12</span>
   </button>
   <h1>Soy Ağacım</h1>
   <p class="sa-soz">Kökün, dalların, hikâyen</p>
+  <!-- 0.12.0: hikâye giriş ekranından da izlenir -->
+  <button type="button" class="sa-hikaye" id="sa-hikaye" aria-haspopup="dialog"><i aria-hidden="true"></i><span><b>Bayad’dan Şambayata</b><small>Hikâyeyi izle</small></span></button>
   <p class="sa-durum" id="sa-durum" aria-live="polite">Açılıyor…</p>
   <div class="sa-dugmeler">
     <button type="button" class="btn primary" id="sa-ac" data-soy-ac>Ağaca giriş</button>
@@ -65,7 +67,7 @@
     <button type="button" class="sa-kapat sa-cikis" id="soy-cikis"><svg class="soy-im" aria-hidden="true"><use href="#i-cikis"/></svg>Çıkış</button>
   </div>
   <!-- v44: üç görünüm: kuşak tablosu, üç boyutlu maket, Türkiye haritası · v45: Kişiler (yaş sırasıyla açılan liste) -->
-  <!-- 0.10.0 · menü toplandı: Görünüm (Tablo, 3B maket, Harita, tablo rengi) ve Kişiler (Hızlı giriş listenin üstünde);
+  <!-- 0.10.0 · menü toplandı: Görünüm (Tablo, 3B, Harita, tablo rengi) ve Kişiler (Hızlı giriş listenin üstünde);
        Tümü, Ses, Tam ekran ve Ayarlar simge düğmesidir -->
   <div class="soy-gorunum" role="toolbar" aria-label="Menü">
     <button type="button" class="soy-gor" id="soy-gor" aria-haspopup="true" aria-expanded="false" aria-controls="soy-gor-liste"><svg class="soy-im" aria-hidden="true"><use href="#i-gorunum"/></svg><span>Görünüm</span></button>
@@ -78,7 +80,7 @@
     </span>
     <div class="soy-gor-liste" id="soy-gor-liste" role="group" aria-label="Görünüm" hidden>
       <button type="button" id="soy-g-tablo" aria-pressed="true"><svg class="soy-im" aria-hidden="true"><use href="#i-tablo"/></svg>Tablo</button>
-      <button type="button" id="soy-g-maket" aria-pressed="false"><svg class="soy-im" aria-hidden="true"><use href="#i-maket"/></svg>3B maket</button>
+      <button type="button" id="soy-g-maket" aria-pressed="false"><svg class="soy-im" aria-hidden="true"><use href="#i-maket"/></svg>3B</button>
       <button type="button" id="soy-g-harita" aria-pressed="false"><svg class="soy-im" aria-hidden="true"><use href="#i-harita"/></svg>Harita</button>
       <button type="button" class="soy-gor-renk" id="soy-tema"><svg class="soy-im" aria-hidden="true"><use href="#i-renk"/></svg>Tablo rengini değiştir</button>
     </div>
@@ -94,6 +96,9 @@
       <button type="button" id="soy-yon-y" aria-pressed="true">Yatay</button>
       <button type="button" id="soy-yon-d" aria-pressed="false">Dikey</button>
     </div>
+    <!-- 0.12.0: 3B görünümünün adı, ekranın sol üstünde -->
+      <span class="soy-3b" aria-hidden="true">3B</span>
+      <span class="soy-3b-k">Şambayat · © OpenStreetMap</span>
     <canvas id="soy-tuval" aria-hidden="true" hidden></canvas>
     <!-- v43: kişiler dalların ucunda birer düğmedir; ağaç maketi arkada döner -->
     <div class="soy-etiketler" id="soy-etiketler" role="group" aria-label="Ağaçtaki kişiler: sürükleyince ağaç döner, kişiye dokununca kartı açılır" hidden></div>
@@ -105,7 +110,7 @@
       <!-- 0.10.0: yaklaştıkça netleşen adlar; mahallesi bulunanlar mahallesinin üstünde -->
       <div class="soy-evler" id="soy-evler" role="group" aria-label="Burada yaşayanlar: ada dokununca kartı açılır" hidden></div>
       <div class="soy-yerler" id="soy-yerler" role="group" aria-label="Haritadaki yerler: yere dokununca orada yaşayanlar açılır"></div>
-      <button type="button" class="soy-hk-ac" id="soy-hk-ac">Bayattan Şambayata</button>
+      <button type="button" class="soy-hk-ac" id="soy-hk-ac">Bayad’dan Şambayata</button>
       <p class="soy-hr-kaynak" id="soy-hr-kaynak"><a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a> Veri: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a></p>
     </div>
     <svg class="soy-bag yok" id="soy-bag" aria-hidden="true"><path class="sis"/><path class="oz"/></svg>
@@ -124,7 +129,7 @@
         <input type="search" id="soy-ara" placeholder="Kişi ara" autocomplete="off" aria-label="Kişi ara">
         <button type="button" class="soy-coklu" id="soy-aile" aria-pressed="false">Çekirdek aile</button>
         <button type="button" class="soy-coklu" id="soy-coklu" aria-pressed="false">İşaretle</button>
-        <button type="button" class="soy-coklu soy-eksik-dugme" id="soy-eksik" aria-pressed="false" hidden>Eksikleri tamamla</button>
+        <button type="button" class="soy-coklu soy-eksik-dugme" id="soy-eksik" aria-pressed="false" hidden>Eksikler</button>
       </div>
       <p class="soy-liste-not" id="soy-liste-not"></p>
       <!-- v47: sağdaki iki sayının anlamı: yaş ve kendisinden sonra gelenlerin sayısı -->
@@ -289,40 +294,68 @@
       <p class="soy-ay-surum" id="soy-ay-surum"></p>
       <button type="button" class="btn primary" id="soy-ay-don" hidden>Kendi ağacıma dön</button>
     </div>
-    <h3 class="soy-ay-alt" id="soy-ay-renk-b">Renk</h3>
-    <div class="soy-ay-renk" id="soy-ay-renk" role="group" aria-labelledby="soy-ay-renk-b"></div>
-    <h3 class="soy-ay-alt" id="soy-ay-harita-b">Harita</h3>
-    <div class="soy-ay-secim" id="soy-ay-harita" role="group" aria-labelledby="soy-ay-harita-b"></div>
-    <p class="soy-h-not">Gerçek harita OpenFreeMap hizmetinden gelir: hizmet internet adresini ve haritada baktığın bölgeyi görür. Adlar ve kayıtlar gönderilmez. İnternet yoksa çizim harita açılır.</p>
-    <h3 class="soy-ay-alt" id="soy-ay-hikaye-b">Hikâye anlatımı</h3>
-    <div class="soy-ay-secim" id="soy-ay-hikaye" role="group" aria-labelledby="soy-ay-hikaye-b"></div>
-    <h3 class="soy-ay-alt">Yedek</h3>
-    <p class="soy-h-not">Yedek dosyası belirlediğin parolayla şifrelenir; parolayı unutursan açılamaz.</p>
-    <div class="row soy-ay-yedek">
-      <button type="button" class="btn" id="sa-yedek">Yedek al</button>
-      <button type="button" class="btn" id="sa-yukle">Yedekten yükle</button>
-      <input type="file" id="sa-dosya" accept="application/json,.json" hidden>
-    </div>
-    <h3 class="soy-ay-alt">Geçmiş</h3>
-    <p class="soy-h-not">Her kayıttan ve silmeden önce ağacın o anki hâli burada saklanır (son 30 değişiklik, yalnız bu cihazda). Yanlış bir kayıt ya da silme olursa öncesine dönebilirsin.</p>
-    <p class="soy-ay-es-durum" id="sa-gc-bos">Henüz değişiklik yok.</p>
-    <ol class="sa-gc-liste" id="sa-gc-liste"></ol>
-    <button type="button" class="btn" id="sa-gc-tum" hidden>Daha eskileri göster</button>
-    <h3 class="soy-ay-alt">Eşitleme</h3>
-    <p class="soy-h-not">Telefonda ve bilgisayarda aynı ağaç: bir cihazda yazdığın ötekine kendiliğinden gelir. Kayıtlar bu cihazda parolanla şifrelenir; yalnız şifreli kopya senin GitHub hesabındaki gizli bir dosyada durur.</p>
-    <p class="soy-ay-es-durum" id="sa-es-durum" aria-live="polite">Kapalı. Kayıtların yalnız bu cihazda duruyor.</p>
-    <div class="row soy-ay-yedek soy-ay-es">
-      <button type="button" class="btn primary" id="sa-es-kur">Eşitlemeyi kur</button>
-      <button type="button" class="btn primary" id="sa-es-simdi" hidden>Şimdi eşitle</button>
-      <button type="button" class="btn" id="sa-es-kimlik" hidden>Kimliği kopyala</button>
-      <button type="button" class="btn" id="sa-es-kapat" hidden>Eşitlemeyi kapat</button>
-    </div>
-    <div class="stack soy-ay-rol" id="soy-ay-rol">
-      <h3 class="soy-ay-alt">Anahtar roller</h3>
-      <p class="soy-h-not">Anahtar rol verdiğin kişinin kendi ağacı ayrıca açılır: tablo, maket ve yakınlıklar onun gözünden kurulur. Evlilikle gelen birinin annesini, babasını ve kardeşlerini kartından ekledikçe onun ağacı da büyür.</p>
-      <ul class="soy-ay-liste" id="soy-ay-liste"></ul>
-      <label class="soy-ay-sec">Yeni anahtar kişi<select id="soy-ay-kim"></select></label>
-      <button type="button" class="btn primary" id="soy-ay-ver">Yetkilendir</button>
+    <!-- 0.12.0: her başlık bir konu; dokununca altında o konuda yapılacaklar açılır -->
+    <div class="soy-ablar">
+    <details class="soy-ab renk" name="soy-ab">
+      <summary><i aria-hidden="true"></i><span><b>Görünüm</b><small>Renk seç, haritayı seç</small></span></summary>
+      <div class="soy-ab-ic">
+        <h3 class="soy-ay-alt" id="soy-ay-renk-b">Renk</h3>
+        <div class="soy-ay-renk" id="soy-ay-renk" role="group" aria-labelledby="soy-ay-renk-b"></div>
+        <h3 class="soy-ay-alt" id="soy-ay-harita-b">Harita</h3>
+        <div class="soy-ay-secim" id="soy-ay-harita" role="group" aria-labelledby="soy-ay-harita-b"></div>
+        <p class="soy-h-not">Gerçek harita OpenFreeMap hizmetinden gelir: hizmet internet adresini ve haritada baktığın bölgeyi görür. Adlar ve kayıtlar gönderilmez. İnternet yoksa çizim harita açılır.</p>
+      </div>
+    </details>
+    <details class="soy-ab hikaye" name="soy-ab">
+      <summary><i aria-hidden="true"></i><span><b>Hikâye</b><small>Bayad’dan Şambayata: izle, anlatımı seç</small></span></summary>
+      <div class="soy-ab-ic">
+        <button type="button" class="btn primary" id="soy-ay-hk">Hikâyeyi izle</button>
+        <h3 class="soy-ay-alt" id="soy-ay-hikaye-b">Anlatım</h3>
+        <div class="soy-ay-secim" id="soy-ay-hikaye" role="group" aria-labelledby="soy-ay-hikaye-b"></div>
+      </div>
+    </details>
+    <details class="soy-ab yedek" name="soy-ab">
+      <summary><i aria-hidden="true"></i><span><b>Yedek</b><small>Yedek al, yedekten yükle</small></span></summary>
+      <div class="soy-ab-ic">
+        <div class="row soy-ay-yedek">
+          <button type="button" class="btn primary" id="sa-yedek">Yedek al</button>
+          <button type="button" class="btn" id="sa-yukle">Yedekten yükle</button>
+          <input type="file" id="sa-dosya" accept="application/json,.json" hidden>
+        </div>
+        <p class="soy-h-not">Yedek dosyası belirlediğin parolayla şifrelenir; parolayı unutursan açılamaz.</p>
+      </div>
+    </details>
+    <details class="soy-ab gecmis" name="soy-ab">
+      <summary><i aria-hidden="true"></i><span><b>Geçmiş</b><small>Yanlış bir değişikliği geri al</small></span></summary>
+      <div class="soy-ab-ic">
+        <p class="soy-ay-es-durum" id="sa-gc-bos">Henüz değişiklik yok.</p>
+        <ol class="sa-gc-liste" id="sa-gc-liste"></ol>
+        <button type="button" class="btn" id="sa-gc-tum" hidden>Daha eskileri göster</button>
+        <p class="soy-h-not">Son 30 değişikliğin öncesi yalnız bu cihazda saklanır.</p>
+      </div>
+    </details>
+    <details class="soy-ab esit" name="soy-ab">
+      <summary><i aria-hidden="true"></i><span><b>Eşitleme</b><small>Telefonda ve bilgisayarda aynı ağaç</small></span></summary>
+      <div class="soy-ab-ic">
+        <p class="soy-ay-es-durum" id="sa-es-durum" aria-live="polite">Kapalı. Kayıtların yalnız bu cihazda duruyor.</p>
+        <div class="row soy-ay-yedek soy-ay-es">
+          <button type="button" class="btn primary" id="sa-es-kur">Eşitlemeyi kur</button>
+          <button type="button" class="btn primary" id="sa-es-simdi" hidden>Şimdi eşitle</button>
+          <button type="button" class="btn" id="sa-es-kimlik" hidden>Kimliği kopyala</button>
+          <button type="button" class="btn" id="sa-es-kapat" hidden>Eşitlemeyi kapat</button>
+        </div>
+        <p class="soy-h-not">Kayıtlar bu cihazda parolanla şifrelenir; yalnız şifreli kopya senin GitHub hesabındaki gizli bir dosyada durur.</p>
+      </div>
+    </details>
+    <details class="soy-ab rol" name="soy-ab" id="soy-ay-rol">
+      <summary><i aria-hidden="true"></i><span><b>Anahtar roller</b><small>Bir yakınının kendi ağacını aç</small></span></summary>
+      <div class="soy-ab-ic">
+        <ul class="soy-ay-liste" id="soy-ay-liste"></ul>
+        <label class="soy-ay-sec">Yeni anahtar kişi<select id="soy-ay-kim"></select></label>
+        <button type="button" class="btn primary" id="soy-ay-ver">Yetkilendir</button>
+        <p class="soy-h-not">Anahtar rol verdiğin kişinin ağacı onun gözünden kurulur. Annesini, babasını ve kardeşlerini kartından ekledikçe onun ağacı da büyür.</p>
+      </div>
+    </details>
     </div>
     <!-- 0.8.0: sürüm; ana ekrandaki satırdan okunur -->
   </div>
@@ -336,7 +369,7 @@
     <span class="soy-hk-ates" id="soy-hk-ates" hidden></span>
   </div>
   <div class="soy-hk-ust">
-    <h2 id="soy-hk-baslik">Bayattan Şambayata</h2>
+    <h2 id="soy-hk-baslik">Bayad’dan Şambayata</h2>
     <div class="soy-hk-kip" role="group" aria-label="Anlatım">
       <button type="button" id="soy-hk-k-sahne" aria-pressed="true">Sahne</button>
       <button type="button" id="soy-hk-k-harita" aria-pressed="false">Harita</button>
@@ -410,6 +443,7 @@
 <script defer src="yerlesim.js"></script>
 <script defer src="sahne.js"></script>
 <script defer src="gercek.js"></script>
+<script defer src="koy.js"></script>
 <script defer src="soy.js"></script>
 <script defer src="kabuk.js"></script>
 </body>
