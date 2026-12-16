@@ -36,15 +36,17 @@
     <button type="button" class="btn primary" id="sa-ac" data-soy-ac>Ağaca giriş</button>
   </div>
   <p class="sa-not" id="sa-not">Kayıtların yalnız bu cihazda durur ve şifreli saklanır; hiçbir sunucuya gönderilmez.</p>
-  <p class="sa-surum">Sürüm 0.7.0</p>
+  <p class="sa-surum">Sürüm 0.8.0</p>
   <span class="sa-kusak alt" aria-hidden="true"></span>
 </main>
 
 <dialog id="dlg-soy" class="soy-pencere" aria-labelledby="soy-baslik">
+  <!-- 0.8.0: Geri bir önceki ekrana döner (kişi, görünüm, liste); Kapat ana ekrana çıkar -->
   <div class="soy-ust">
+    <button type="button" class="sa-geri" id="soy-geri">Geri</button>
     <img src="img/damga.svg" alt="" class="soy-damga">
     <div class="soy-ad"><h2 id="soy-baslik">Soy Ağacım</h2><small id="soy-sayi"></small></div>
-    <button type="button" class="icon-btn soy-x" data-close aria-label="Kapat"><svg class="i"><use href="#i-x"/></svg></button>
+    <button type="button" class="sa-kapat" data-close>Kapat</button>
   </div>
   <!-- v44: üç görünüm: kuşak tablosu, üç boyutlu maket, Türkiye haritası · v45: Kişiler (yaş sırasıyla açılan liste) -->
   <div class="soy-gorunum" role="group" aria-label="Görünüm">
@@ -81,11 +83,7 @@
     <div class="soy-harita" id="soy-harita" hidden>
       <canvas id="soy-harita-tuval" aria-hidden="true"></canvas>
       <div class="soy-yerler" id="soy-yerler" role="group" aria-label="Haritadaki yerler: yere dokununca orada yaşayanlar açılır"></div>
-      <button type="button" class="soy-hk-ac" id="soy-hk-ac">Şambayat’ın hikâyesi</button>
-      <!-- 0.7.0: Bayat boyunun hikâyesi; aynı pencerede, kendi duraklarıyla açılır -->
-      <button type="button" class="soy-hk-ac boy" id="soy-hk-boy">Bayat boyu</button>
-      <!-- 0.2.0: harita görünümü; dokundukça Kabartma, Gece, Alçak uçuş ve Düz harita arasında döner (Ayar'dan da seçilir) -->
-      <button type="button" class="soy-hr-tur" id="soy-hr-tur">Kabartma</button>
+      <button type="button" class="soy-hk-ac" id="soy-hk-ac">Bayattan Şambayata</button>
     </div>
     <svg class="soy-bag yok" id="soy-bag" aria-hidden="true"><path class="sis"/><path class="oz"/></svg>
     <p class="soy-ipucu" id="soy-ipucu"></p>
@@ -114,13 +112,15 @@
 <dialog id="dlg-soy-kisi" class="sheet soy-form-sheet" aria-labelledby="soy-form-baslik">
   <form id="soy-form" class="stack" novalidate>
     <div class="sheet-head">
+      <button type="button" class="sa-geri" data-geri>Geri</button>
       <h2 id="soy-form-baslik">Kişi</h2>
-      <button type="button" class="icon-btn" data-close aria-label="Kapat"><svg class="i"><use href="#i-x"/></svg></button>
+      <button type="button" class="sa-kapat" data-kapat>Kapat</button>
     </div>
     <div class="soy-iki">
       <label>Ad<input type="text" id="soy-f-ad" autocomplete="off" autocapitalize="words" maxlength="60"></label>
       <label>Soyad<input type="text" id="soy-f-soyad" autocomplete="off" autocapitalize="words" maxlength="60"></label>
     </div>
+    <div class="soy-soyad-oneri" id="soy-f-soyad-oneri" role="group" aria-label="Kayıtlı soyadları" hidden></div>
     <p class="soy-f-yay" id="soy-f-soyad-not" aria-live="polite" hidden></p>
     <div class="soy-cins" role="radiogroup" aria-label="Cinsiyet">
       <label><input type="radio" name="soy-f-c" value="e"><span>Erkek</span></label>
@@ -161,8 +161,9 @@
 <dialog id="dlg-soy-sil" class="sheet soy-form-sheet soy-sil-sheet" aria-labelledby="soy-sil-baslik">
   <div class="stack">
     <div class="sheet-head">
+      <button type="button" class="sa-geri" data-geri>Geri</button>
       <h2 id="soy-sil-baslik">Kişi silinsin mi?</h2>
-      <button type="button" class="icon-btn" data-close aria-label="Kapat"><svg class="i"><use href="#i-x"/></svg></button>
+      <button type="button" class="sa-kapat" data-kapat>Kapat</button>
     </div>
     <p class="soy-h-not" id="soy-sil-not"></p>
     <div class="soy-sil-bagli" id="soy-sil-bagli" hidden></div>
@@ -177,8 +178,9 @@
 <dialog id="dlg-soy-hizli" class="sheet soy-form-sheet soy-hizli-sheet" aria-labelledby="soy-h-baslik">
   <form id="soy-h-form" class="stack" novalidate>
     <div class="sheet-head">
+      <button type="button" class="sa-geri" data-geri>Geri</button>
       <h2 id="soy-h-baslik">Hızlı giriş</h2>
-      <button type="button" class="icon-btn" data-close aria-label="Kapat"><svg class="i"><use href="#i-x"/></svg></button>
+      <button type="button" class="sa-kapat" data-kapat>Kapat</button>
     </div>
     <p class="soy-h-not" id="soy-h-not" aria-live="polite"></p>
     <ol class="soy-h-adimlar">
@@ -188,6 +190,7 @@
           <label>Ad<input type="text" id="soy-h-ad" autocomplete="off" autocapitalize="words" maxlength="60"></label>
           <label>Soyad<input type="text" id="soy-h-soyad" autocomplete="off" autocapitalize="words" maxlength="60" placeholder="boş kalabilir"></label>
         </div>
+        <div class="soy-soyad-oneri" id="soy-h-soyad-oneri" role="group" aria-label="Kayıtlı soyadları" hidden></div>
       </li>
       <li id="soy-h-2" hidden>
         <b>Kiminle ilişkili?</b>
@@ -211,17 +214,17 @@
 <dialog id="dlg-soy-ayar" class="sheet soy-form-sheet soy-ayar-sheet" aria-labelledby="soy-ay-baslik">
   <div class="stack">
     <div class="sheet-head">
+      <button type="button" class="sa-geri" data-geri>Geri</button>
       <h2 id="soy-ay-baslik">Ayar</h2>
-      <button type="button" class="icon-btn" data-close aria-label="Kapat"><svg class="i"><use href="#i-x"/></svg></button>
+      <button type="button" class="sa-kapat" data-kapat>Kapat</button>
     </div>
     <div class="row soy-ay-ust" id="soy-ay-ust">
       <button type="button" class="btn" id="soy-ay-ben">Beni göster</button>
+      <p class="soy-ay-surum" id="soy-ay-surum"></p>
       <button type="button" class="btn primary" id="soy-ay-don" hidden>Kendi ağacıma dön</button>
     </div>
     <h3 class="soy-ay-alt" id="soy-ay-renk-b">Renk</h3>
     <div class="soy-ay-renk" id="soy-ay-renk" role="group" aria-labelledby="soy-ay-renk-b"></div>
-    <h3 class="soy-ay-alt" id="soy-ay-harita-b">Harita görünümü</h3>
-    <div class="soy-ay-secim" id="soy-ay-harita" role="group" aria-labelledby="soy-ay-harita-b"></div>
     <h3 class="soy-ay-alt" id="soy-ay-hikaye-b">Hikâye anlatımı</h3>
     <div class="soy-ay-secim" id="soy-ay-hikaye" role="group" aria-labelledby="soy-ay-hikaye-b"></div>
     <h3 class="soy-ay-alt">Yedek</h3>
@@ -252,6 +255,7 @@
       <label class="soy-ay-sec">Yeni anahtar kişi<select id="soy-ay-kim"></select></label>
       <button type="button" class="btn primary" id="soy-ay-ver">Yetkilendir</button>
     </div>
+    <!-- 0.8.0: sürüm; ana ekrandaki satırdan okunur -->
   </div>
 </dialog>
 <!-- Soyağacı · Şambayat’ın hikâyesi (0.2.0): tam boy pencere, sekiz durak, iki anlatım. "Sahne": her durak bir tablo
@@ -263,12 +267,12 @@
     <span class="soy-hk-ates" id="soy-hk-ates" hidden></span>
   </div>
   <div class="soy-hk-ust">
-    <h2 id="soy-hk-baslik">Şambayat’ın hikâyesi</h2>
+    <h2 id="soy-hk-baslik">Bayattan Şambayata</h2>
     <div class="soy-hk-kip" role="group" aria-label="Anlatım">
       <button type="button" id="soy-hk-k-sahne" aria-pressed="true">Sahne</button>
       <button type="button" id="soy-hk-k-harita" aria-pressed="false">Harita</button>
     </div>
-    <button type="button" class="icon-btn" data-close aria-label="Kapat"><svg class="i"><use href="#i-x"/></svg></button>
+    <button type="button" class="sa-kapat" data-close>Kapat</button>
   </div>
   <div class="soy-hk-alt" id="soy-hk-alt">
     <div class="soy-hk-yazi" id="soy-hk-yazi" aria-live="polite"></div>
@@ -285,8 +289,9 @@
 <dialog id="dlg-sa-parola" class="sheet soy-form-sheet" aria-labelledby="sa-p-baslik">
   <div class="stack">
     <div class="sheet-head">
+      <button type="button" class="sa-geri" data-geri>Geri</button>
       <h2 id="sa-p-baslik">Yedek parolası</h2>
-      <button type="button" class="icon-btn" data-close aria-label="Kapat"><svg class="i"><use href="#i-x"/></svg></button>
+      <button type="button" class="sa-kapat" data-kapat>Kapat</button>
     </div>
     <p class="soy-h-not" id="sa-p-not"></p>
     <label>Parola<input type="password" id="sa-p1" autocomplete="new-password" maxlength="64"></label>
@@ -304,8 +309,9 @@
 <dialog id="dlg-sa-esit" class="sheet soy-form-sheet" aria-labelledby="sa-es-baslik">
   <div class="stack">
     <div class="sheet-head">
+      <button type="button" class="sa-geri" data-geri>Geri</button>
       <h2 id="sa-es-baslik">Eşitlemeyi kur</h2>
-      <button type="button" class="icon-btn" data-close aria-label="Kapat"><svg class="i"><use href="#i-x"/></svg></button>
+      <button type="button" class="sa-kapat" data-kapat>Kapat</button>
     </div>
     <div class="stack" id="sa-es-form">
       <p class="soy-h-not">Üç şey gerekir: GitHub hesabından alınan bir anahtar (yalnız “gist” yetkili), senin belirlediğin bir eşitleme parolası ve ikinci cihazdan itibaren eşitleme kimliği. Parolayı bilmeyen kimse kayıtları açamaz; unutursan sen de açamazsın.</p>
@@ -332,6 +338,7 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script defer src="arazi.js"></script>
+<script defer src="yerlesim.js"></script>
 <script defer src="sahne.js"></script>
 <script defer src="soy.js"></script>
 <script defer src="kabuk.js"></script>

@@ -529,6 +529,10 @@
   // ---------------------------------------------------------------- açılış
   async function basla() {
     document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
+    /* 0.8.0 · pencere başlığı: Geri bir önceki ekrana döner ("geri" olayı durdurulursa pencerenin kendi içinde bir adım geri gidilmiştir);
+       Kapat, ağacın üstünde açık olan pencerelerin hepsini kapatır */
+    document.querySelectorAll('[data-geri]').forEach((b) => b.addEventListener('click', () => { const d = b.closest('dialog'); if (d.dispatchEvent(new Event('geri', { cancelable: true }))) d.close(); }));
+    document.querySelectorAll('[data-kapat]').forEach((b) => b.addEventListener('click', () => { for (const d of [...document.querySelectorAll('dialog[open]:not(#dlg-soy)')].reverse()) d.close(); }));
     $('sa-yedek').addEventListener('click', yedekAl);
     $('sa-yukle').addEventListener('click', () => $('sa-dosya').click());
     $('sa-dosya').addEventListener('change', (e) => { const d = e.target.files && e.target.files[0]; e.target.value = ''; yedekYukle(d); });
