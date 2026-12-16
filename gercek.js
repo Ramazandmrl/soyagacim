@@ -92,7 +92,7 @@ window.SoyGercek = (kutu, haber) => {
     /* yerin gerçek konumu: ekrandaki harita parçalarında aynı adlı en yakın yerleşim */
     yerler() {
       if (!hazir()) return [];
-      const S = { city: 0, town: 1, suburb: 2, village: 2, quarter: 3, neighbourhood: 3 };
+      const S = { city: 0, town: 1, suburb: 2, village: 2, quarter: 3, neighbourhood: 3, hamlet: 4 };
       return H.querySourceFeatures('openmaptiles', { sourceLayer: 'place' }).filter((f) => f.properties.class in S && f.geometry.type === 'Point').map((f) => ({ ad: f.properties.name || '', sira: S[f.properties.class], lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }));
     },
     harita: () => H,

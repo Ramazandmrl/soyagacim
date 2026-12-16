@@ -190,7 +190,7 @@
       if (!n) { bildir('Ağaç zaten o hâlinde.'); return; }
       if ($('dlg-soy-ayar').open) $('dlg-soy-ayar').close();
       if (window.AnahtarSoy) window.AnahtarSoy.tazele();
-      bildir(`Ağaç ${zamanYaz(z)} öncesindeki hâline döndü. Bu da Ayar › Geçmiş’ten geri alınabilir.`, 5200);
+      bildir(`Ağaç ${zamanYaz(z)} öncesindeki hâline döndü. Bu da Ayarlar › Geçmiş’ten geri alınabilir.`, 5200);
     } catch (e) {
       gecmisCiz();
       bildir(e && e.message === 'eksik' ? 'Bu kadar eskiye dönülemiyor: geçmiş kaydı eksik.' : 'Geri yüklenemedi.');
@@ -491,7 +491,7 @@
       if (kimlik) await esitle();
       $('sa-es-form').hidden = true; $('sa-es-sonuc').hidden = false;
       $('sa-es-kimlik-goster').value = ES.gist;
-      $('sa-es-sonuc-not').textContent = ES.hata ? `Bağlandı ama ilk eşitleme tamamlanamadı: ${ES.hata}` : kimlik ? 'Bu cihaz bağlandı; kayıtlar birleştirildi.' : 'Eşitleme açıldı. Öteki cihazında Ayar > Eşitlemeyi kur’a gir; aynı GitHub anahtarını, aşağıdaki kimliği ve aynı parolayı yaz.';
+      $('sa-es-sonuc-not').textContent = ES.hata ? `Bağlandı ama ilk eşitleme tamamlanamadı: ${ES.hata}` : kimlik ? 'Bu cihaz bağlandı; kayıtlar birleştirildi.' : 'Eşitleme açıldı. Öteki cihazında Ayarlar > Eşitlemeyi kur’a gir; aynı GitHub anahtarını, aşağıdaki kimliği ve aynı parolayı yaz.';
     } catch (e) {
       if (!ES.acik) Object.assign(ES, { token: '', gist: '', tuz: '', anahtar: null });
       hata.textContent = (e && e.message) || 'Bağlanılamadı.';
@@ -526,6 +526,14 @@
     if (a && k && typeof a.token === 'string' && a.token && kimlikAyikla(a.gist) && typeof a.tuz === 'string') Object.assign(ES, { acik: true, token: a.token, gist: kimlikAyikla(a.gist), tuz: a.tuz, anahtar: k, son: Number(a.son) || 0, surum: String(a.surum || '') });
   }
 
+  /* 0.10.0 · Çıkış: ağaç kapanır ve uygulamanın penceresi kapatılır. Bazı tarayıcılar (iPhone, elle açılmış sekme) sayfanın
+     kendini kapatmasına izin vermez; o zaman ana ekranda nasıl kapatılacağı yazar. */
+  function cikis() {
+    for (const d of [...document.querySelectorAll('dialog[open]')].reverse()) d.close();
+    setTimeout(() => { try { window.close(); } catch { /* izin yok */ } }, 60);
+    setTimeout(() => { if (!window.closed && !$('dlg-soy').open) $('sa-durum').textContent = 'Çıkış yapıldı. Şimdi uygulamanın penceresini kapatabilirsin.'; }, 500);
+  }
+
   // ---------------------------------------------------------------- açılış
   async function basla() {
     document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
@@ -533,6 +541,7 @@
        Kapat, ağacın üstünde açık olan pencerelerin hepsini kapatır */
     document.querySelectorAll('[data-geri]').forEach((b) => b.addEventListener('click', () => { const d = b.closest('dialog'); if (d.dispatchEvent(new Event('geri', { cancelable: true }))) d.close(); }));
     document.querySelectorAll('[data-kapat]').forEach((b) => b.addEventListener('click', () => { for (const d of [...document.querySelectorAll('dialog[open]:not(#dlg-soy)')].reverse()) d.close(); }));
+    $('soy-cikis').addEventListener('click', cikis);
     $('sa-yedek').addEventListener('click', yedekAl);
     $('sa-yukle').addEventListener('click', () => $('sa-dosya').click());
     $('sa-dosya').addEventListener('change', (e) => { const d = e.target.files && e.target.files[0]; e.target.value = ''; yedekYukle(d); });
