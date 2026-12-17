@@ -1277,19 +1277,20 @@ window.AnahtarSoy = (() => {
     const p = $('dlg-soy');
     if (p.classList.contains('tam') === acik) return;
     const g = gorunus === 'tablo' ? [TH2, TT] : gorunus === 'harita' ? [HH2, HV] : null, a0 = bosAlan();
-    const orta = g ? [(a0.w / 2 - g[0].x) / g[0].s, (a0.h / 2 - g[0].y) / g[0].s] : null;
+    const orta = g ? [(a0.ox - g[0].x) / g[0].s, (a0.h / 2 - g[0].y) / g[0].s] : null;
     if (acik) { listeAc(false); gorListe(false); }
     p.classList.toggle('tam', acik);
     $('soy-tam').setAttribute('aria-pressed', String(acik));
     $('soy-tam-don').hidden = !acik;
     gorunum();
-    if (g) { const a1 = bosAlan(); g[0].x = a1.w / 2 - orta[0] * g[0].s; g[0].y = a1.h / 2 - orta[1] * g[0].s; g[1].x = g[0].x; g[1].y = g[0].y; g[1].s = g[0].s; }
+    if (g) { const a1 = bosAlan(); g[0].x = a1.ox - orta[0] * g[0].s; g[0].y = a1.h / 2 - orta[1] * g[0].s; g[1].x = g[0].x; g[1].y = g[0].y; g[1].s = g[0].s; }
     kirli = true; hareket = performance.now();
   }
   /* kartın örtmediği alan: tablo ve harita buraya ortalanır */
   function bosAlan() {
     const kart = $('soy-kart'), dar = W < 720, acik = !kart.hidden && !kart.classList.contains('kucuk'); // küçülmüş kart yer tutmaz
-    return { w: Math.max(120, acik && !dar ? W - kart.offsetWidth - 24 : W), h: Math.max(100, acik && dar ? H - kart.offsetHeight - 16 : H) };
+    const sol = $('soy-anahtar').offsetWidth && $('soy-anahtar').firstElementChild ? 72 : 0, w = Math.max(120, (acik && !dar ? W - kart.offsetWidth - 24 : W) - sol); // 0.16.0: soldaki anahtar kişiler de yer tutar
+    return { w, ox: sol + w / 2, h: Math.max(100, acik && dar ? H - kart.offsetHeight - 16 : H) };
   }
 
   // ---- tablo düzeni: her çift bir kutu grubudur; çocuklar bir sonraki şeritte, ana babalarının hizasında durur
@@ -1577,7 +1578,7 @@ window.AnahtarSoy = (() => {
       if (TD.w * s > a.w) mx = sinirla(p ? p[0] + HW / 2 : mx, yx, TD.w - yx);
       if (TD.h * s > a.h) my = sinirla(p ? p[1] + HH / 2 : my, yy, TD.h - yy);
     }
-    TH2.s = s; TH2.x = a.w / 2 - mx * s; TH2.y = a.h / 2 - my * s;
+    TH2.s = s; TH2.x = a.ox - mx * s; TH2.y = a.h / 2 - my * s;
     if (aninda) { TT.s = TH2.s; TT.x = TH2.x; TT.y = TH2.y; }
     kirli = true;
   }
@@ -1586,7 +1587,7 @@ window.AnahtarSoy = (() => {
     if (!p) return;
     const a = bosAlan();
     if (TH2.s < 0.6) TH2.s = 0.8;
-    TH2.x = a.w / 2 - (p[0] + HW / 2) * TH2.s; TH2.y = a.h * 0.45 - (p[1] + HH / 2) * TH2.s;
+    TH2.x = a.ox - (p[0] + HW / 2) * TH2.s; TH2.y = a.h * 0.45 - (p[1] + HH / 2) * TH2.s;
     kirli = true;
   }
   /* anne ya da baba tarafına kayar; kart açılmaz */
@@ -1595,7 +1596,7 @@ window.AnahtarSoy = (() => {
     if (!p) return;
     const a = bosAlan();
     if (TH2.s < 0.72) TH2.s = 0.72;
-    TH2.x = a.w / 2 - (p[0] + HW / 2) * TH2.s; TH2.y = a.h * 0.42 - (p[1] + HH / 2) * TH2.s;
+    TH2.x = a.ox - (p[0] + HW / 2) * TH2.s; TH2.y = a.h * 0.42 - (p[1] + HH / 2) * TH2.s;
     kirli = true;
   }
   const tabloBuyut = (f, x, y) => { const s = sinirla(TH2.s * f, 0.04, 8), g = s / TH2.s; TH2.x = x - (x - TH2.x) * g; TH2.y = y - (y - TH2.y) * g; TH2.s = s; kirli = true; };
@@ -2073,7 +2074,7 @@ window.AnahtarSoy = (() => {
   const yum = (t) => { const x = sinirla(t, 0, 1); return x * x * (3 - 2 * x); };
   const ikili = (a, k, b, t) => { const u = 1 - t; return [u * u * a[0] + 2 * u * t * k[0] + t * t * b[0], u * u * a[1] + 2 * u * t * k[1] + t * t * b[1]]; };
   const egriTepe = (a, b, alttan) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.22; return [(a[0] + b[0]) / 2, alttan ? Math.max(a[1], b[1]) + L : Math.min(a[1], b[1]) - L]; }; // mezara dönüş alttan gider: gidiş yoluyla üst üste binmez
-  const haritaOrta = () => { const a = bosAlan(); return [a.w / 2, a.h / 2, a]; };
+  const haritaOrta = () => { const a = bosAlan(); return [a.ox, a.h / 2, a]; };
   const yakinOlcek = (alan) => ghVar ? ghS(15.2) : sinirla(Math.min(alan.w / 8.5, alan.h / 6.5), 34, 64); // 0.8.0: varınca yerin evleri görünür
   function kartKucult() {
     const k = $('soy-kart');
@@ -2277,7 +2278,7 @@ window.AnahtarSoy = (() => {
     const s = Math.min(a.w / (x1 - x0), a.h / (y1 - y0));
     if (ghVar && !aninda) { ghUc([(x0 + x1) / 2, (y0 + y1) / 2], s); return; }
     ghUcus = null;
-    HH2.s = s; HH2.x = a.w / 2 - (x0 + x1) / 2 * s; HH2.y = a.h / 2 - (y0 + y1) / 2 * s;
+    HH2.s = s; HH2.x = a.ox - (x0 + x1) / 2 * s; HH2.y = a.h / 2 - (y0 + y1) / 2 * s;
     if (aninda) { HV.s = HH2.s; HV.x = HH2.x; HV.y = HH2.y; }
     kirli = true;
   }
@@ -2653,6 +2654,7 @@ window.AnahtarSoy = (() => {
     $('soy-bakis-yazi').textContent = k ? `${adIlgi(tamAd(k))} ağacı · ${TARAF ? TARAF.uye.size : 0} kişi` : '';
     const sahne = tuval.parentElement, kutu = $('soy-taraf');
     sahne.classList.toggle('tarafli', !!k);
+    anahtarSira();
     kutu.replaceChildren();
     if (k && TARAF) for (const [sinif, ad, n] of [['sol', 'Baba tarafı', TARAF.baba], ['sag', 'Anne tarafı', TARAF.anne]]) {
       const soyad = n ? (n.baba ? K.get(n.baba.id).soyad : n === TARAF.anne ? K.get(n.id).ad : K.get(n.id).soyad) : '', /* annenin babası yazılmamışsa kızlık soyadı bilinmez: adı yazılır */ b = dugme(sinif, ad, () => { if (api) api.dokun(); tabloKay(n.id); });
@@ -2660,6 +2662,21 @@ window.AnahtarSoy = (() => {
       b.setAttribute('aria-label', n ? `${ad}: ${soyad}. O tarafa git` : `${ad}: kayıt yok`);
       kutu.appendChild(b);
     }
+  }
+  /* 0.16.0 · anahtar kişiler sol üstten aşağıya: önce bütün aile ve ben, sonra en yaşlıdan en gence. Dokununca onun ağacı açılır */
+  function anahtarSira() {
+    const kutu = $('soy-anahtar'), b = asilBen(), L = [...(b ? [b] : []), ...[...K.values()].filter((k) => k.an && k !== b).sort(yasSirasi)], yer = kutu.scrollTop;
+    kutu.replaceChildren();
+    if (K.size < 2) return;
+    const satir = (im, ad, acik, uzun, is) => { const d = dugme('soy-ana', '', is); d.append(im, el('b', '', ad)); if (acik != null) d.setAttribute('aria-pressed', String(acik)); d.setAttribute('aria-label', uzun); kutu.appendChild(d); };
+    const tum = el('span', 'soy-ana-im'), im = svgEl('svg', { class: 'soy-im', 'aria-hidden': 'true' });
+    im.appendChild(svgEl('use', { href: '#i-kisiler' })); tum.appendChild(im);
+    satir(tum, 'Hepsi', !bakis, 'Bütün aile', () => { if (bakis) bakisAyarla(''); else { api.dokun(); butunu(false); } });
+    for (const k of L) satir(rozet(k), k.ad || tamAd(k), bakis === k.id, `${tamAd(k)}${k === b ? ' (ben)' : ''}: kendi ağacı`, () => { if (bakis !== k.id) bakisAyarla(k.id); else { api.dokun(); if (gorunus === 'tablo') tabloSigdir(false, false); else butunu(false); } });
+    satir(el('span', 'soy-ana-im arti', '+'), 'Ekle', null, 'Anahtar kişi ekle', () => { ayarAc(); $('soy-ay-rol').open = true; $('soy-ay-rol').scrollIntoView({ block: 'start' }); });
+    kutu.scrollTop = yer;
+    const s = kutu.querySelector('[aria-pressed="true"]'); // uzun listede seçilen hep görünür
+    if (s && (s.offsetTop < kutu.scrollTop || s.offsetTop + s.offsetHeight > kutu.scrollTop + kutu.clientHeight - 20)) kutu.scrollTop = s.offsetTop - (kutu.clientHeight - s.offsetHeight) / 2;
   }
   async function anahtarYaz(k, ver) {
     if (!api || !api.acik()) return;
@@ -3427,7 +3444,7 @@ window.AnahtarSoy = (() => {
     cancelAnimationFrame(kare); kare = 0;
     K = new Map(); A = null; ETIKET = []; secili = ''; form = null; KATI = []; SAYDAM = []; adetKati = 0; adetSaydam = 0;
     TD = null; HM = null; YB = []; EB = []; $('soy-evler').replaceChildren(); iz = []; seciliYer = null; maketEski = true; yolcuSil(); sesKapat(); HTABAN = null; HTABAN_A = ''; HTABAN_B = null; kartTam = false; bakis = ''; ayarSil(); $('soy-kart').classList.remove('kucuk', 'tam'); coklu = false; secilenler = [];
-    for (const id of ['soy-kart', 'soy-liste-ic', 'soy-etiketler', 'soy-tablo-ic', 'soy-yerler', 'soy-iliski', 'soy-toplu', 'soy-kunye', 'soy-t-kim', 'soy-t-ozet', 'soy-mezarlar']) $(id).replaceChildren();
+    for (const id of ['soy-kart', 'soy-liste-ic', 'soy-etiketler', 'soy-tablo-ic', 'soy-yerler', 'soy-iliski', 'soy-toplu', 'soy-kunye', 'soy-anahtar', 'soy-t-kim', 'soy-t-ozet', 'soy-mezarlar']) $(id).replaceChildren();
     $('soy-bag').classList.add('yok'); $('soy-adet').textContent = ''; $('soy-herkes-adet').textContent = ''; $('soy-liste').hidden = true; $('soy-liste').classList.remove('acik');
     if ($('soy-ac-adet')) $('soy-ac-adet').textContent = '';
     { const t = $('soy-harita-tuval'); t.getContext('2d').clearRect(0, 0, t.width, t.height); t.width = t.height = 1; }
