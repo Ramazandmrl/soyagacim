@@ -43,7 +43,7 @@
   <button type="button" class="sa-damga" id="soy-ac" data-soy-ac aria-label="Ağaca giriş">
     <img src="img/damga.svg" alt="">
     <span class="sa-adet" id="soy-ac-adet"></span>
-    <span class="sa-surum">Sürüm 14</span>
+    <span class="sa-surum">Sürüm 15</span>
   </button>
   <h1>Soy Ağacım</h1>
   <p class="sa-soz">Kökün, dalların, hikâyen</p>
@@ -88,7 +88,7 @@
     </div>
   </div>
   <!-- v50: anahtar rol verilen kişinin ağacı açıkken görünür -->
-  <div class="soy-bakis" id="soy-bakis" hidden><span id="soy-bakis-yazi"></span><button type="button" id="soy-bakis-don">Kendi ağacıma dön</button></div>
+  <div class="soy-bakis" id="soy-bakis" hidden><span id="soy-bakis-yazi"></span><button type="button" id="soy-bakis-don">Bütün aile</button></div>
   <div class="soy-sahne g-tablo">
     <!-- 0.6.0: tam ekranda başlık ve sekmeler kalkar; bu düğme geri getirir -->
     <button type="button" class="soy-tam-don" id="soy-tam-don" aria-label="Tam ekrandan çık, menüyü göster" title="Tam ekrandan çık" hidden><svg class="soy-im" aria-hidden="true"><use href="#i-tam-cik"/></svg></button>
@@ -98,6 +98,8 @@
       <button type="button" id="soy-yon-y" aria-pressed="true">Yatay</button>
       <button type="button" id="soy-yon-d" aria-pressed="false">Dikey</button>
     </div>
+    <!-- 0.15.0: anahtar kişinin ağacı açıkken iki taraf; dokununca o yana kayar -->
+    <div class="soy-taraf" id="soy-taraf" role="group" aria-label="Baba ve anne tarafı"></div>
     <!-- 0.12.0: 3B görünümünün adı, ekranın sol üstünde -->
       <span class="soy-3b" aria-hidden="true">3B</span>
       <span class="soy-3b-k">Şambayat · © OpenStreetMap</span>
@@ -134,7 +136,7 @@
       </div>
       <p class="soy-liste-not" id="soy-liste-not"></p>
       <!-- v47: sağdaki iki sayının anlamı: yaş ve kendisinden sonra gelenlerin sayısı -->
-      <p class="soy-liste-bas" aria-hidden="true"><span>Yaş</span><span>Çocuğu</span></p>
+      <p class="soy-liste-bas" aria-hidden="true"><span>Yaş</span><span>Ata</span><span>Diğer</span></p>
       <div class="soy-liste-ic" id="soy-liste-ic"></div>
       <div class="soy-liste-alt">
         <div class="soy-iliski" id="soy-iliski" aria-live="polite" hidden></div>

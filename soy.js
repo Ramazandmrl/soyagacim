@@ -462,11 +462,47 @@ window.AnahtarSoy = (() => {
         if (!kopru.some((q) => q.kimden === pg && q.kisi === id)) kopru.push({ kimden: pg, kime: g.no, kisi: id });
       }
     }
-    return { G, grup, kopru, kusak, enAz, enCok };
+    return { G, grup, kopru, kusak, enAz, enCok, kan };
   }
+  /* 0.15.0 · anahtar kişinin kendi ağacı: ortada kişi; bir yanda babasının, öbür yanda annesinin soyu. Yukarıya bütün
+     ataları, aşağıya o atalardan gelen herkes ve eşleri alınır. Her kişi bir kez yer alır. */
+  let TARAF = null; // { p, es, cocuk, kardes, baba, anne, uye } · baba/anne: { id, kardes, ek, baba, anne }
+  function tarafKur(p) {
+    const uye = new Set(), ata = new Set(), x = (id) => K.get(id);
+    const cik = (k) => { if (!k || ata.has(k.id)) return; ata.add(k.id); cik(x(k.baba)); cik(x(k.anne)); };
+    cik(p); uye.add(p.id);
+    const eslik = (k) => { // eşleri ve ortak çocuğu olanlar
+      const L = [...esler(k)];
+      for (const c of cocuklar(k.id)) { const o = x(c.anne === k.id ? c.baba : c.anne); if (o && o.id !== k.id && !L.includes(o)) L.push(o); }
+      return L.filter((e) => !uye.has(e.id) && !ata.has(e.id)).map((e) => { uye.add(e.id); return e.id; });
+    };
+    const birim = (k) => {
+      uye.add(k.id);
+      const es = eslik(k);
+      return { ids: [k.id, ...es], c: cocuklar(k.id).filter((c) => !ata.has(c.id)).map((c) => (uye.has(c.id) ? null : birim(c))).filter(Boolean) };
+    };
+    const ben2 = birim(p);
+    const kardesleri = (k) => {
+      const L = new Map();
+      for (const e of [x(k.baba), x(k.anne)]) if (e) for (const c of cocuklar(e.id)) if (c.id !== k.id && !ata.has(c.id)) L.set(c.id, c);
+      return [...L.values()].sort(yasSirasi).map((c) => (uye.has(c.id) ? null : birim(c))).filter(Boolean);
+    };
+    const kardes = kardesleri(p);
+    const yukari = (k) => {
+      if (!k || uye.has(k.id)) return null;
+      uye.add(k.id);
+      const ek = eslik(k);
+      return { id: k.id, ek, kardes: kardesleri(k), baba: yukari(x(k.baba)), anne: yukari(x(k.anne)) };
+    };
+    return { p: p.id, birim: ben2, kardes, baba: yukari(x(p.baba)), anne: yukari(x(p.anne)), uye };
+  }
+  const agacta = (id) => !TARAF || TARAF.uye.has(id); // açık olan ağaçta mı
+  /* 0.15.0 · Ata: bana (ya da anahtar kişiye) kan bağı olanlar · Diğer: evlilikle gelenler ve onların ailesi */
+  const atadan = (k) => !!A && A.kan.has(k.id);
   function kur() {
     A = null; KZ = 1; HK = 1; RENK = new Map(); SOY = new Map();
-    const o = gruplar(null, ben());
+    TARAF = bakis && K.has(bakis) ? tarafKur(K.get(bakis)) : null;
+    const o = gruplar(TARAF ? TARAF.uye : null, ben());
     if (!o) return;
     const { G, grup, kopru, kusak, enAz, enCok } = o, b = ben() || K.get(G[0].capa);
     /* ağaçlar: kök gövdenin tepesinde; her kuşak bir halka dışarıda ve bir kat yukarıda */
@@ -528,7 +564,7 @@ window.AnahtarSoy = (() => {
       g.yaprak = g.ust >= 0 && g.kisiler.length === 1 && !g.cocuk.length;
       if (g.yaprak) { const P = G[g.ust].pos, C = g.pos; g.pos = [P[0] + (C[0] - P[0]) * 0.64, P[1] + SY * 0.52, P[2] + (C[2] - P[2]) * 0.64]; }
     }
-    A = { G, grup, agaclar, kopru, kusak, enAz, kusakSayisi: enCok - enAz + 1, E, ust: ust + 95 };
+    A = { G, grup, agaclar, kopru, kusak, enAz, kan: o.kan, kusakSayisi: enCok - enAz + 1, E, ust: ust + 95 };
     aileRenkle();
   }
   /* v46 · çekirdek aile renkleri: anne, baba ve çocukları aynı rengin tonlarını taşır. Kendi ailesini kuran çocuk iki
@@ -795,6 +831,7 @@ window.AnahtarSoy = (() => {
     if (!tuval) return;
     const w = tuval.parentElement.clientWidth, h = tuval.parentElement.clientHeight; // sahne: tuval gizliyken de ölçülür
     if (!w || !h) return;
+    if (gorunus === 'tablo' && W && H && (w !== W || h !== H)) { const dx = (w - W) / 2, dy = (h - H) / 2; TH2.x += dx; TT.x += dx; TH2.y += dy; TT.y += dy; kirli = true; } // 0.15.0: telefon yan çevrilince tablonun ortası ortada kalır
     W = w; H = h;
     if (gorunus !== 'maket') { if (tuval.width > 1) tuval.width = tuval.height = 1; return; } // 0.14.0: 3B kapalıyken ekran belleği tutulmaz
     const dpr = oran3b();
@@ -952,7 +989,7 @@ window.AnahtarSoy = (() => {
     if (!gl) { // üç boyut açılamayan cihazda: aynı etiketler kuşak kuşak dizilir
       kutu.appendChild(el('p', '', 'Bu cihazda üç boyutlu görünüm açılamadı; ağaç en yaşlı kuşaktan başlayarak listelendi.'));
       const sira = [];
-      for (const k of [...K.values()].sort(yasSirasi)) { const n = kusakNo(k); (sira[n] = sira[n] || el('div', 'soy-dugum s2')).appendChild(etiket(k)); }
+      for (const k of [...K.values()].filter((x) => agacta(x.id)).sort(yasSirasi)) { const n = kusakNo(k); (sira[n] = sira[n] || el('div', 'soy-dugum s2')).appendChild(etiket(k)); }
       kutu.append(...sira.filter(Boolean));
       return;
     }
@@ -1068,6 +1105,7 @@ window.AnahtarSoy = (() => {
       if (secili) { sec(iz.length > 1 ? iz[iz.length - 2] : ''); return true; } // 0.8.0: karttan karta geçildiyse önce bir önceki kişiye
       if (seciliYer != null) { seciliYer = null; haritaIsaretle(); kartCiz(); kirli = true; return true; }
       if ($('dlg-soy').classList.contains('tam')) { tamAyarla(false); return true; }
+      if (bakis) { bakisAyarla(''); return true; } // 0.15.0: anahtar kişinin ağacından bütün aileye
       if (gorIz.length) { gorunusAyarla(gorIz.pop(), true, true); return true; } // 0.8.0: bir önceki görünüm (Tablo, 3B, Harita)
       if (dugmeyle) return false;
       const s = performance.now();
@@ -1367,7 +1405,120 @@ window.AnahtarSoy = (() => {
     for (let n = 0; n <= maxK; n++) satirlar.push({ n, y: sol + n * GIR });
     return { w: maxX + ken, h: y - AGB2 + ken, yer, yollar, satirlar, dik: true, bas: true, S: GIR, V: GIR - 16 };
   }
-  const tabloYap = (o, anaId, kucuk2) => (tabloYon === 'basamak' ? tabloBasamak(o, anaId, kucuk2 ? 10 : 18, kucuk2 ? 10 : 46) : tabloDuzen(o, anaId, kucuk2 ? 10 : tabloYon ? 78 : 96, kucuk2 ? 10 : 46, !!tabloYon));
+  /* 0.15.0 · anahtar kişinin ağacı: ortada kişi, solda baba tarafı, sağda anne tarafı */
+  const BR = '#1c6fc4', AR = '#c22a6a'; // baba tarafı · anne tarafı dalları
+  function tarafBitir(yer, yollar, ayrim, ken) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [x, y] of yer.values()) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + HW); y0 = Math.min(y0, y); y1 = Math.max(y1, y + HH); }
+    const dx = ken - x0, dy = ken + 34 - y0;
+    for (const [id, [x, y]] of yer) yer.set(id, [x + dx, y + dy]);
+    return { w: x1 - x0 + ken * 2, h: y1 - y0 + ken * 2 + 34, yer, satirlar: [], S: SH, V: HH, kay: [dx, dy], ayrim: ayrim + dx, taraf: true, yollar };
+  }
+  /* kuşaklar yukarıdan aşağıya iner; anne baba kişinin tepesinde, babanın soyu sola, annenin soyu sağa açılır */
+  function tarafTac(t, ken) {
+    const yer = new Map(), yollar = [], U = (n) => n * HW + (n - 1) * HG;
+    const en = (u) => { u.w = Math.max(U(u.ids.length), u.c.reduce((s, c, i) => s + en(c) + (i ? KG : 0), 0)); return u.w; };
+    const derin = (u) => (u.c.length ? 1 + Math.max(...u.c.map(derin)) : 0);
+    const dal = (px, py, cx, cy, renk, kayma) => { // köşeli, yuvarlak dirsekli dal
+      const mb = cy - 34 + (kayma || 0), r = Math.min(10, Math.abs(cx - px) / 2), s = cx > px ? 1 : -1;
+      yollar.push({ tur: 'dal', renk, d: r < 1 ? `M${px} ${py}V${cy}` : `M${px} ${py}V${mb - r}Q${px} ${mb} ${px + s * r} ${mb}H${cx - s * r}Q${cx} ${mb} ${cx} ${mb + r}V${cy}` });
+    };
+    const yuzuk = (x, y) => yollar.push({ tur: 'es', d: `M${x - HG / 2} ${y}h${HG}`, yx: x, yy: y });
+    /* bir aile ve altındakiler; ayna: anne tarafında sağdan sola hesaplanır */
+    const koy = (u, x, sat, yon, renk) => {
+      const gx = (a) => (yon > 0 ? -a - HW : a), kw = U(u.ids.length), cw = u.c.reduce((s, c, i) => s + c.w + (i ? KG : 0), 0), x0 = x + (u.w - kw) / 2, y = sat * SH;
+      u.ids.forEach((id, i) => { const a = gx(x0 + i * (HW + HG)); yer.set(id, [a, y]); if (i) yuzuk(yon > 0 ? a + HW + HG / 2 : a - HG / 2, y + HH / 2); });
+      u.cx = yon > 0 ? -(x0 + HW / 2) : x0 + HW / 2;
+      const px = yon > 0 ? -(x0 + kw / 2) : x0 + kw / 2;
+      let cx = x + (u.w - cw) / 2;
+      for (const c of u.c) {
+        koy(c, cx, sat + 1, yon, renk);
+        const ck = K.get(c.ids[0]), es = u.ids.length > 2 ? u.ids.indexOf(ck.anne === u.ids[0] ? ck.baba : ck.anne) : -1, hx = x0 + es * (HW + HG) - HG / 2; // birden çok eş: çocuk kendi anne babasının halkasından iner
+        dal(es > 0 ? (yon > 0 ? -hx : hx) : px, y + (u.ids.length > 1 ? HH / 2 : HH), c.cx, y + SH, renk, es > 1 ? 9 : 0); cx += c.w + KG;
+      }
+    };
+    /* üvey kardeş: öteki anne ya da baba kayıtlıysa dal o çiftten (ya da ortak olan kişiden) iner; hepsi yerleşince çizilir */
+    const uveyler = [], uvey = (u, b, a, sat, renk) => {
+      const k = K.get(u.ids[0]), bv = b && k.baba === b.id, av = a && k.anne === a.id;
+      if (bv && a && k.anne && !av) { uveyler.push([u, b.id, k.anne, sat, renk]); return true; }
+      if (av && b && k.baba && !bv) { uveyler.push([u, a.id, k.baba, sat, renk]); return true; }
+      return false;
+    };
+    en(t.birim); t.kardes.forEach(en);
+    const once = t.kardes.filter((u) => yasSirasi(K.get(u.ids[0]), K.get(t.p)) < 0), sonra = t.kardes.filter((u) => !once.includes(u));
+    const b0 = -t.birim.w / 2 + (t.birim.ids.length > 1 ? U(t.birim.ids.length) / 2 - HW / 2 : 0); // kişinin kutusu tam ortada
+    koy(t.birim, b0, 0, -1, '');
+    let sol = b0, sag = b0 + t.birim.w;
+    for (const u of [...once].reverse()) { sol -= KG + u.w; koy(u, sol, 0, -1, ''); }
+    for (const u of sonra) { koy(u, sag + KG, 0, -1, ''); sag += KG + u.w; }
+    const yan = HW + HG / 2;
+    const anneVar = !!t.anne, babaVar = !!t.baba;
+    if (babaVar || anneVar) {
+      const px = babaVar && anneVar ? 0 : babaVar ? -yan + HW / 2 : yan - HW / 2, py = -SH + (babaVar && anneVar ? HH / 2 : HH);
+      for (const u of [t.birim, ...t.kardes]) if (u === t.birim || !uvey(u, t.baba, t.anne, 0, '')) dal(px, py, u.cx, 0, '');
+      if (babaVar && anneVar) yuzuk(0, -SH + HH / 2);
+    }
+    const taraf = (n, yon) => {
+      if (!n) return;
+      const renk = yon < 0 ? BR : AR, sinir = new Map(), gx = (a) => (yon > 0 ? -a - HW : a), ort = (a) => (yon > 0 ? -a : a);
+      const lim = (r) => (sinir.has(r) ? sinir.get(r) : r >= 0 ? (yon < 0 ? sol : -sag) : 0);
+      n.x = -yan; yer.set(n.id, [gx(n.x), -SH]); sinir.set(-1, n.x);
+      let sira = [n];
+      for (let g = 1; sira.length && g < 40; g++) {
+        /* bu kuşağın kardeşleri: dışarıya doğru, çocuklarıyla birlikte */
+        sira.forEach((m, no) => {
+          m.ek.forEach((id) => { const x = lim(-g) - HG - HW; yer.set(id, [gx(x), -g * SH]); yuzuk(ort(x + HW + HG / 2), -g * SH + HH / 2); sinir.set(-g, x); });
+          for (const u of [...m.kardes].reverse()) {
+            en(u);
+            let x = Infinity;
+            for (let r = -g; r <= -g + derin(u); r++) x = Math.min(x, lim(r));
+            x -= KG + u.w; koy(u, x, -g, yon, renk);
+            for (let r = -g; r <= -g + derin(u); r++) sinir.set(r, x);
+          }
+          m.no = no;
+        });
+        /* bir üst kuşak: ana babaları tepelerinde, içtekinden başlayarak */
+        const ust = [];
+        for (const m of [...sira].sort((a, b) => b.x - a.x)) {
+          const L = (yon < 0 ? [m.baba, m.anne] : [m.anne, m.baba]).filter(Boolean);
+          if (!L.length) continue;
+          const w = U(L.length), x = Math.min(m.x + HW / 2 - w / 2, lim(-g - 1) - (sinir.has(-g - 1) ? KG : KG / 2) - w), y = -(g + 1) * SH;
+          L.forEach((a, i) => { a.x = x + i * (HW + HG); yer.set(a.id, [gx(a.x), y]); });
+          if (L.length > 1) yuzuk(ort(x + HW + HG / 2), y + HH / 2);
+          sinir.set(-g - 1, x);
+          const px = ort(x + w / 2), py = y + (L.length > 1 ? HH / 2 : HH), kayma = (m.no % 3) * 7 - 6;
+          dal(px, py, ort(m.x + HW / 2), -g * SH, renk, kayma);
+          for (const u of m.kardes) if (!uvey(u, m.baba, m.anne, -g, renk)) dal(px, py, u.cx, -g * SH, renk, kayma);
+          ust.push(...L);
+        }
+        sira = ust;
+      }
+    };
+    taraf(t.baba, -1); taraf(t.anne, 1);
+    for (const [u, ortak, oteki, sat, renk] of uveyler) {
+      const a = yer.get(ortak), b = yer.get(oteki), yanyana = b && b[1] === a[1] && Math.abs(Math.abs(b[0] - a[0]) - HW - HG) < 1;
+      dal(yanyana ? (a[0] + b[0] + HW) / 2 : a[0] + HW / 2, a[1] + (yanyana ? HH / 2 : HH), u.cx, sat * SH, renk, 10);
+    }
+    /* herkes bir kez yer aldığı için çizilemeyen bağlar (akraba evliliği): kesik çizgi */
+    const cizili = new Set(), yaz = (x, y) => { cizili.add(x + '>' + y); cizili.add(y + '>' + x); };
+    const gez = (u) => { u.ids.forEach((id) => yaz(u.ids[0], id)); for (const c of u.c) { for (const id of u.ids) yaz(c.ids[0], id); gez(c); } };
+    const gezAta = (m) => {
+      if (!m) return;
+      for (const id of m.ek) yaz(m.id, id);
+      if (m.baba && m.anne) yaz(m.baba.id, m.anne.id);
+      for (const a of [m.baba, m.anne]) if (a) { yaz(m.id, a.id); for (const u of m.kardes) yaz(u.ids[0], a.id); }
+      m.kardes.forEach(gez); gezAta(m.baba); gezAta(m.anne);
+    };
+    for (const [u, , oteki] of uveyler) yaz(u.ids[0], oteki);
+    gez(t.birim); gezAta({ id: t.p, ek: [], kardes: t.kardes, baba: t.baba, anne: t.anne });
+    for (const id of t.uye) {
+      const k = K.get(id), c = yer.get(id), ust = [k.baba, k.anne].filter((x) => x && t.uye.has(x) && !cizili.has(id + '>' + x));
+      if (ust.length) { const a = yer.get(ust[0]), x1 = a[0] + HW / 2, y1 = a[1] + HH, x2 = c[0] + HW / 2, y2 = c[1], o = Math.max(40, Math.abs(y2 - y1) / 2); yollar.push({ tur: 'bag', d: `M${x1} ${y1}C${x1} ${y1 + o} ${x2} ${y2 - o} ${x2} ${y2}` }); }
+      for (const e of esler(k)) if (id < e.id && t.uye.has(e.id) && !cizili.has(id + '>' + e.id)) { const b = yer.get(e.id), x1 = c[0] + HW / 2, x2 = b[0] + HW / 2; yollar.push({ tur: 'bag', d: `M${x1} ${c[1] + HH}C${x1} ${c[1] + HH + 46} ${x2} ${b[1] + HH + 46} ${x2} ${b[1] + HH}` }); }
+    }
+    return tarafBitir(yer, yollar, 0, ken);
+  }
+  const tabloYap = (o, anaId, kucuk2) => TARAF && o === A ? tarafTac(TARAF, kucuk2 ? 10 : 60) : (tabloYon === 'basamak' ? tabloBasamak(o, anaId, kucuk2 ? 10 : 18, kucuk2 ? 10 : 46) : tabloDuzen(o, anaId, kucuk2 ? 10 : tabloYon ? 78 : 96, kucuk2 ? 10 : 46, !!tabloYon));
   const SVGNS = 'http://www.w3.org/2000/svg';
   const svgEl = (ad, oz) => { const e = document.createElementNS(SVGNS, ad); for (const k in oz) e.setAttribute(k, oz[k]); return e; };
   function hucre(k) {
@@ -1391,12 +1542,13 @@ window.AnahtarSoy = (() => {
       r.appendChild(el('span', '', d.bas ? `${s.n + 1}.` : `${s.n + 1}. kuşak`));
       kap.appendChild(r);
     }
-    const svg = svgEl('svg', { width: d.w, height: d.h, viewBox: `0 0 ${d.w} ${d.h}`, class: 'soy-cizgi', 'aria-hidden': 'true' });
-    for (const y of d.yollar) if (y.tur !== 'es') svg.appendChild(svgEl('path', { d: y.d, class: 'alt' })); // açık bir hale: renkli dal her artalanda okunur
-    for (const y of d.yollar) { const p = svgEl('path', { d: y.d, class: y.tur }); if (y.renk) p.style.stroke = y.renk; svg.appendChild(p); }
-    for (const y of d.yollar) if (y.tur === 'es') for (const dx of [-3.2, 3.2]) svg.appendChild(svgEl('circle', { cx: y.yx + (d.halkaDik ? 0 : dx), cy: y.yy + (d.halkaDik ? dx : 0), r: 4.8, class: 'yuzuk' })); // evlilik: iç içe iki halka
+    const svg = svgEl('svg', { width: d.w, height: d.h, viewBox: `0 0 ${d.w} ${d.h}`, class: 'soy-cizgi', 'aria-hidden': 'true' }), ic = svgEl('g', d.kay ? { transform: `translate(${d.kay[0]} ${d.kay[1]})` } : {});
+    svg.appendChild(ic);
+    for (const y of d.yollar) if (y.tur !== 'es') ic.appendChild(svgEl('path', { d: y.d, class: 'alt' })); // açık bir hale: renkli dal her artalanda okunur
+    for (const y of d.yollar) { const p = svgEl('path', { d: y.d, class: y.tur }); if (y.renk) p.style.stroke = y.renk; ic.appendChild(p); }
+    for (const y of d.yollar) if (y.tur === 'es') for (const dx of [-3.2, 3.2]) ic.appendChild(svgEl('circle', { cx: y.yx + (d.halkaDik ? 0 : dx), cy: y.yy + (d.halkaDik ? dx : 0), r: 4.8, class: 'yuzuk' })); // evlilik: iç içe iki halka
     kap.appendChild(svg);
-    for (const [id, [x, y]] of d.yer) { const b = hucre(K.get(id)); b.style.left = x + 'px'; b.style.top = y + 'px'; kap.appendChild(b); }
+    for (const [id, [x, y]] of d.yer) { const b = hucre(K.get(id)); if (TARAF && id === TARAF.p) b.classList.add('odak'); b.style.left = x + 'px'; b.style.top = y + 'px'; kap.appendChild(b); }
   }
   let TD = null; // ana tablonun düzeni
   const TT = { x: 0, y: 0, s: 1 }, TH2 = { x: 0, y: 0, s: 1 };
@@ -1410,7 +1562,11 @@ window.AnahtarSoy = (() => {
     if (!TD) return;
     const a = bosAlan(), b = ben(), p = b && TD.yer.get(b.id);
     let s = sinirla(Math.min(a.w / TD.w, a.h / TD.h) * 0.96, 0.04, 1.3), mx = TD.w / 2, my = TD.h / 2;
-    if (!tum && TD.bas) { // basamaklı düzen ene sığdırılır: yalnız aşağı kaydırılır
+    if (TD.taraf && !tum) { // anahtar kişinin ağacı: kişi ortada, anne ve baba tarafı iki yanında
+      s = sinirla(a.w / 684, 0.54, 1);
+      if (p) { mx = TD.ayrim; my = p[1] + HH / 2; }
+      if (TD.h * s < a.h) my = TD.h / 2;
+    } else if (!tum && TD.bas) { // basamaklı düzen ene sığdırılır: yalnız aşağı kaydırılır
       s = sinirla(a.w / TD.w * 0.97, 0.55, 1.05);
       const yx = a.w / 2 / s, yy = a.h / 2 / s;
       if (TD.w * s > a.w) mx = sinirla(p ? p[0] + HW / 2 : mx, yx, TD.w - yx);
@@ -1433,6 +1589,15 @@ window.AnahtarSoy = (() => {
     TH2.x = a.w / 2 - (p[0] + HW / 2) * TH2.s; TH2.y = a.h * 0.45 - (p[1] + HH / 2) * TH2.s;
     kirli = true;
   }
+  /* anne ya da baba tarafına kayar; kart açılmaz */
+  function tabloKay(id) {
+    const p = TD && TD.yer.get(id);
+    if (!p) return;
+    const a = bosAlan();
+    if (TH2.s < 0.72) TH2.s = 0.72;
+    TH2.x = a.w / 2 - (p[0] + HW / 2) * TH2.s; TH2.y = a.h * 0.42 - (p[1] + HH / 2) * TH2.s;
+    kirli = true;
+  }
   const tabloBuyut = (f, x, y) => { const s = sinirla(TH2.s * f, 0.04, 8), g = s / TH2.s; TH2.x = x - (x - TH2.x) * g; TH2.y = y - (y - TH2.y) * g; TH2.s = s; kirli = true; };
   const tabloNokta = (id) => { const p = TD && TD.yer.get(id); return p ? { x: TT.x + (p[0] + HW / 2) * TT.s, y: TT.y + (p[1] + HH / 2) * TT.s, w: HW * TT.s, h: HH * TT.s } : null; };
   /* yumuşak geçiş: görünen değer hedefe doğru kayar */
@@ -1453,6 +1618,7 @@ window.AnahtarSoy = (() => {
     if (!tabloOynar) $('soy-tablo-ic').style.willChange = 'transform';
     tabloOynar = performance.now();
     $('soy-tablo-ic').style.transform = `translate(${TT.x.toFixed(1)}px,${TT.y.toFixed(1)}px) scale(${TT.s.toFixed(4)})`;
+    if (TD && TD.taraf) $('soy-tablo').style.setProperty('--ay', (TT.x + TD.ayrim * TT.s).toFixed(1) + 'px'); // mavi ile pembenin sınırı
     bagCiz();
   }
   /* buğulu bağ: seçilen kişiyle (ya da yerle) kart arasında ışıklı bir yol; ana görünümle bağ kopmaz */
@@ -2027,6 +2193,7 @@ window.AnahtarSoy = (() => {
     nokta(KOK);
     let yersiz = 0;
     for (const k of K.values()) {
+      if (!agacta(k.id)) { kisi.set(k.id, { yer: null, dogum: null, mezar: null }); continue; } // anahtar kişinin ağacı açıkken haritada yalnız onun akrabaları durur
       const yasam = anahtar(k.yer, k.il, k.ilce);
       let dogum = anahtar(k.dy);
       /* doğum yeri yalnız il adıyla yazılmış, kişi de o ilin bir ilçesinde yaşıyorsa ayrı bir boş il noktası açılmaz */
@@ -2473,19 +2640,26 @@ window.AnahtarSoy = (() => {
   function bakisAyarla(id) {
     if (!api || !api.acik()) return;
     api.dokun();
-    const a = asilBen();
-    bakis = id && K.has(id) && !(a && a.id === id) ? id : '';
+    bakis = id && K.has(id) ? id : '';
     kartTam = false; iz = []; secili = '';
-    yenile();
-    const b = ben();
-    if (b) sec(b.id);
-    api.bildir(bakis ? `${tamAd(K.get(bakis))}: kendi ağacı açıldı` : 'Kendi ağacına döndün');
+    yenile(); listeAc(false);
+    if (gorunus === 'maket') ortala(false); else if (gorunus === 'tablo') tabloSigdir(false, true); else haritaSigdir(null, false);
+    api.bildir(bakis ? `${tamAd(K.get(bakis))} anahtar kişi: ağaç ve akrabalıklar ona göre` : 'Bütün aile ağacı açıldı');
   }
   function bakisCiz() {
     const k = bakis ? K.get(bakis) : null;
     $('soy-bakis').hidden = !k;
     $('soy-ayar').setAttribute('aria-pressed', String(!!k));
-    $('soy-bakis-yazi').textContent = k ? `${tamAd(k)}: kendi ağacı. Yakınlıklar ona göre yazılır.` : '';
+    $('soy-bakis-yazi').textContent = k ? `${adIlgi(tamAd(k))} ağacı · ${TARAF ? TARAF.uye.size : 0} kişi` : '';
+    const sahne = tuval.parentElement, kutu = $('soy-taraf');
+    sahne.classList.toggle('tarafli', !!k);
+    kutu.replaceChildren();
+    if (k && TARAF) for (const [sinif, ad, n] of [['sol', 'Baba tarafı', TARAF.baba], ['sag', 'Anne tarafı', TARAF.anne]]) {
+      const soyad = n ? (n.baba ? K.get(n.baba.id).soyad : n === TARAF.anne ? K.get(n.id).ad : K.get(n.id).soyad) : '', /* annenin babası yazılmamışsa kızlık soyadı bilinmez: adı yazılır */ b = dugme(sinif, ad, () => { if (api) api.dokun(); tabloKay(n.id); });
+      b.appendChild(el('b', '', n ? soyad || tamAd(K.get(n.id)) : 'kayıt yok')); b.disabled = !n;
+      b.setAttribute('aria-label', n ? `${ad}: ${soyad}. O tarafa git` : `${ad}: kayıt yok`);
+      kutu.appendChild(b);
+    }
   }
   async function anahtarYaz(k, ver) {
     if (!api || !api.acik()) return;
@@ -2496,6 +2670,12 @@ window.AnahtarSoy = (() => {
       yenile(); ayarCiz();
       api.bildir(ver ? `${tamAd(k)} anahtar rol aldı` : `${tamAd(k)}: anahtar rol kaldırıldı`);
     } catch { api.bildir('Kaydedilemedi.'); }
+  }
+  /* karttan: anahtar rolü yoksa verilir (geçmişten geri alınabilir), sonra kişinin kendi ağacı açılır */
+  async function anahtarYap(k) {
+    if (!api || !api.acik()) return;
+    if (!k.an && !k.ben) { try { await api.topluYaz([kayit({ ...k, an: true })]); } catch { api.bildir('Kaydedilemedi.'); return; } }
+    bakisAyarla(k.id);
   }
   function ayarCiz() {
     $('soy-ay-surum').textContent = document.querySelector('.sa-surum').textContent;
@@ -3259,11 +3439,13 @@ window.AnahtarSoy = (() => {
     }
   }
   function ustCiz() {
-    $('soy-sayi').textContent = K.size ? `${K.size} kişi · ${A ? A.kusakSayisi : 1} kuşak · kayıtlar %${yesillik()} dolu` : 'Henüz kimse yok';
+    const say = TARAF ? TARAF.uye.size : K.size, ata = A ? A.kan.size : 0;
+    $('soy-sayi').textContent = K.size ? `Ata ${ata} · Diğer ${say - ata} ` : 'Henüz kimse yok';
+    if (K.size) $('soy-sayi').appendChild(el('span', '', `· ${A ? A.kusakSayisi : 1} kuşak`)); // dar ekranda yalnız Ata ve Diğer kalır
     $('soy-bos').hidden = K.size > 0;
     /* sağ altta küçük bir rakam: ağaçta kaç kişi var */
-    $('soy-adet').textContent = K.size ? String(K.size) : '';
-    $('soy-adet').setAttribute('aria-label', `Ağaçta ${K.size} kişi var`);
+    $('soy-adet').textContent = K.size ? String(say) : '';
+    $('soy-adet').setAttribute('aria-label', `Ağaçta ${say} kişi var: Ata ${ata}, Diğer ${say - ata}`);
     bakisCiz();
     $('soy-herkes').hidden = K.size < 1;
     $('soy-hizli').hidden = K.size < 1;
@@ -3366,7 +3548,7 @@ window.AnahtarSoy = (() => {
       yol.scrollLeft = yol.scrollWidth; // uzun yolda son adım görünür
       if (kartTam) {
         const yas = yasi(k), co = cocuklar(k.id).length, sn2 = sonrakiler(k.id).toplam, ka = kardesler(k).length, ozet = el('div', 'soy-yer-ozet soy-kisi-ozet');
-        for (const [sayi, ad] of [[yas != null && yas >= 0 ? yas : '–', k.vt ? 'yaşında vefat' : 'yaşında'], [co, 'çocuğu'], [sn2, 'kendi soyu'], [sn2 + katilanlar(k.id).length, 'evlenmeler dahil'], [ka, 'kardeşi']]) { const d = el('div', sayi && sayi !== '–' ? '' : 'bos'); d.append(el('b', '', String(sayi)), el('span', '', ad)); ozet.appendChild(d); }
+        for (const [sayi, ad] of [[yas != null && yas >= 0 ? yas : '–', k.vt ? 'yaşında vefat' : 'yaşında'], [co, 'çocuğu'], [sn2, 'Ata: kendi soyu'], [katilanlar(k.id).length, 'Diğer: evlilikle'], [ka, 'kardeşi']]) { const d = el('div', sayi && sayi !== '–' ? '' : 'bos'); d.append(el('b', '', String(sayi)), el('span', '', ad)); ozet.appendChild(d); }
         const oyku = el('div', 'soy-kisi-not soy-oyku');
         oyku.append(el('b', '', 'Yaşam öyküsü'), el('p', '', kisiCumleleri(k).slice(1).join(' ') || 'Henüz yazılacak bilgi yok; “Bilgileri düzenle” ile ekleyebilirsin.'));
         kutu.append(ozet, oyku);
@@ -3420,7 +3602,8 @@ window.AnahtarSoy = (() => {
       const is = el('div', 'soy-kart-is');
       is.appendChild(dugme('btn primary', 'Bilgileri düzenle', () => formAc({ tur: 'duzenle', kisi: k })));
       const kucult = () => { if (kartTam) { kartTam = false; kartCiz(); } };
-      if (k.an || bakis === k.id) is.appendChild(dugme('btn soy-an-ac', bakis === k.id ? 'Kendi ağacıma dön' : 'Kendi ağacını aç', () => bakisAyarla(bakis === k.id ? '' : k.id)));
+      /* 0.15.0: her kişi karttan tek dokunuşla anahtar kişi olur; ağaç ve akrabalıklar ona göre kurulur */
+      if (K.size > 1) { const acik = bakis === k.id, b = dugme('btn soy-an-ac', acik ? 'Bütün aileye dön' : k.an || k.ben ? 'Kendi ağacını aç' : 'Anahtar kişi yap', () => (acik ? bakisAyarla('') : anahtarYap(k))); b.prepend(anahtarIm()); is.appendChild(b); }
       { const o = gorunus === 'harita' && HM ? HM.kisi.get(k.id) : null; if (o && typeof sonDurak(o) === 'number') is.appendChild(googleBag(sonDurak(o))); }
       if (gorunus !== 'harita') is.appendChild(dugme('btn', 'Haritada göster', () => { kucult(); gorunusAyarla('harita', true); }));
       if (gorunus !== 'tablo') is.appendChild(dugme('btn', 'Tabloda göster', () => { kucult(); gorunusAyarla('tablo', true); }));
@@ -3454,7 +3637,7 @@ window.AnahtarSoy = (() => {
   }
 
   // ---------------------------------------------------------------- 0.8.0 · kartta kendi soyu, kardeşler ve aile tablosu
-  /* Kendi soyu: iki sayı (yalnız kendi soyu · evlenmelerle soyuna dahil olanlarla birlikte) ve kuşak kuşak bir liste:
+  /* Kendi soyu: iki ayrı sayı (Ata: kendi soyundan gelenler · Diğer: evlilikle gelen gelinler ve damatlar; soya sayılmazlar) ve kuşak kuşak bir liste:
      kaç kişi, kaçı yaşıyor, kaçı vefat etti. Satıra dokununca o kuşağın adları açılır; her seferinde tek satır açıktır. */
   let ksBirlikte = false;
   function kendiSoyu(k) {
@@ -3465,7 +3648,7 @@ window.AnahtarSoy = (() => {
     const ciz = (odakla2) => {
       const birlikte = ksBirlikte && kt.length > 0;
       sec2.replaceChildren(); tablo.replaceChildren();
-      for (const [deger, sayi, ad, alt] of [[false, sn.toplam, 'Kendi soyu', ''], [true, sn.toplam + kt.length, 'Kendi soyu ile soyuna dahil olanlar birlikte', 'evlenmeler']]) {
+      for (const [deger, sayi, ad, alt] of [[false, sn.toplam, 'Ata', 'kendi soyu'], [true, kt.length, 'Diğer', 'gelinler, damatlar']]) {
         const d = dugme('', '', () => { if (api) api.dokun(); ksBirlikte = deger; ciz(true); });
         d.append(el('b', '', String(sayi)), el('span', '', ad));
         if (alt) d.lastChild.appendChild(el('small', '', ` (${alt})`));
@@ -3477,8 +3660,7 @@ window.AnahtarSoy = (() => {
       const bas = el('div', 'soy-ks-bas');
       bas.append(el('span', '', ''), el('span', '', 'Toplam'), el('span', '', 'Yaşıyor'), el('span', '', 'Vefat'));
       tablo.appendChild(bas);
-      const satirlar = sn.kat.map((L, i) => [katAdi(i), L]);
-      if (birlikte) satirlar.push(['Gelinler ve damatlar', kt]);
+      const satirlar = birlikte ? [['Gelinler', kt.filter((x) => cinsi(x) === 'k')], ['Damatlar', kt.filter((x) => cinsi(x) === 'e')], ['Cinsiyeti yazılmamış', kt.filter((x) => !cinsi(x))]].filter((x) => x[1].length) : sn.kat.map((L, i) => [katAdi(i), L]);
       const sayilar = (kap, L) => { const v = L.filter((x) => x.vt).length; kap.append(el('b', '', String(L.length)), el('b', 'y', String(L.length - v)), el('b', v ? 'v' : 'v bos', String(v))); };
       for (const [ad, L] of satirlar) {
         const adlar = el('div', 'soy-ks-adlar'), d = dugme('soy-ks-satir', '', () => {
@@ -3493,7 +3675,7 @@ window.AnahtarSoy = (() => {
         tablo.append(d, adlar);
       }
       const top = el('div', 'soy-ks-top');
-      top.appendChild(el('span', '', 'Toplam')); sayilar(top, satirlar.flatMap((x) => x[1]));
+      top.appendChild(el('span', '', birlikte ? 'Diğer toplamı' : 'Ata toplamı')); sayilar(top, satirlar.flatMap((x) => x[1]));
       tablo.appendChild(top);
     };
     ciz(false);
@@ -3596,13 +3778,13 @@ window.AnahtarSoy = (() => {
     $('soy-liste-not').replaceChildren(); $('soy-liste-not').hidden = !suz && !eksikGor;
     if (eksikGor) eksikTurCiz();
     if (suz && !eksikGor) { const z = el('span', 'soy-suz'); $('soy-liste-not').appendChild(z); z.append(el('b', '', `${suzAd()}: ${liste.length}`), dugme('soy-suz-kaldir', 'Herkesi göster', () => { if (api) api.dokun(); suz = ''; listeCiz(); })); }
-    /* v47: iki sayı sütunu: Yaş ve Çocuğu (kendisinden sonra gelen çocuk, torun… toplamı) */
+    /* sayı sütunları: Yaş · Ata (kendisinden sonra gelen çocuk, torun… toplamı) · Diğer (onların evlilikle gelen eşleri) */
     const satir = (k, i, sira, rol) => {
       gorunen.add(k.id);
-      const secik = secilenler.includes(k.id), yas = yasi(k), sn = sonrakiler(k.id).toplam, eks = eksikGor ? tumEksik(k) : [];
+      const secik = secilenler.includes(k.id), yas = yasi(k), sn = sonrakiler(k.id).toplam, kt = sn ? katilanlar(k.id).length : 0, eks = eksikGor ? tumEksik(k) : [];
       const b = dugme(`soy-satir${k.c ? ' c-' + k.c : ''}${k.vt ? ' vefat' : ''}${secik ? ' secik' : ''}`, '', () => { if (coklu) cokluDokun(k.id); else if (eksikGor) { eksikAkis = true; formAc({ tur: 'duzenle', kisi: k }); } else { listeAc(false); sec(k.id); } });
       if (coklu) b.setAttribute('aria-pressed', String(secik));
-      b.setAttribute('aria-label', `${tamAd(k)}${rol ? ', ' + rol : ''}${yas != null && yas >= 0 ? ', ' + yas + ' yaşında' : ''}, kendisinden sonra ${sn} kişi`);
+      b.setAttribute('aria-label', `${tamAd(k)}${rol ? ', ' + rol : ''}${yas != null && yas >= 0 ? ', ' + yas + ' yaşında' : ''}, kendisinden sonra Ata ${sn}, Diğer ${kt} kişi`);
       const y = el('span', 'soy-satir-yazi');
       const adi = el('b', '', tamAd(k));
       if (k.an) adi.appendChild(el('i', 'soy-eksik-im soy-an-etiket', 'anahtar'));
@@ -3613,7 +3795,7 @@ window.AnahtarSoy = (() => {
       if (!k.f && aileRengi(k.id)) iz2.style.setProperty('--c', aileRengi(k.id));
       if (coklu) b.appendChild(el('i', 'soy-kutucuk', secik ? '✓' : ''));
       else if (sira) b.appendChild(el('i', 'soy-sira', String(sira)));
-      b.append(iz2, y, el('em', 'soy-yas' + (yas != null && yas >= 0 ? '' : ' bos'), yas != null && yas >= 0 ? String(yas) : '–'), el('em', 'soy-soyu' + (sn ? '' : ' bos'), sn ? String(sn) : '–'));
+      b.append(iz2, y, el('em', 'soy-yas' + (yas != null && yas >= 0 ? '' : ' bos'), yas != null && yas >= 0 ? String(yas) : '–'), el('em', 'soy-soyu' + (sn ? '' : ' bos'), sn ? String(sn) : '–'), el('em', 'soy-soyu diger' + (kt ? '' : ' bos'), kt ? String(kt) : '–'));
       b.style.setProperty('--n', String(Math.min(i, 16)));
       return b;
     };
@@ -3809,7 +3991,7 @@ window.AnahtarSoy = (() => {
   }
   function kunyeHesap() {
     const T = [...K.values()], sag = T.filter((k) => !k.vt), yasli = sag.filter((k) => yasi(k) != null && yasi(k) >= 0).sort(yasSirasi), yer = new Map();
-    const s = { toplam: T.length, kadin: 0, erkek: 0, sag: sag.length, vefat: T.length - sag.length, yasli, yas: yasli.length ? Math.round(yasli.reduce((t, k) => t + yasi(k), 0) / yasli.length) : null, disari: 0, yersiz: 0 };
+    const s = { toplam: T.length, kadin: 0, erkek: 0, sag: sag.length, vefat: T.length - sag.length, ata: T.filter(atadan).length, yasli, yas: yasli.length ? Math.round(yasli.reduce((t, k) => t + yasi(k), 0) / yasli.length) : null, disari: 0, yersiz: 0 };
     for (const k of T) { const c = cinsi(k); if (c === 'k') s.kadin++; else if (c === 'e') s.erkek++; }
     for (const k of sag) {
       const y = yasadigi(k);
@@ -3826,9 +4008,10 @@ window.AnahtarSoy = (() => {
     s.iller = L.filter((y) => !y.adiyaman);
     return s;
   }
-  const SUZ_AD = { kadin: 'Kadınlar', erkek: 'Erkekler', sag: 'Yaşayanlar', vefat: 'Vefat edenler', disari: 'Adıyaman dışında yaşayanlar', adiyaman: 'Adıyaman’da yaşayanlar', yersiz: 'Yaşadığı yer yazılmamış olanlar', merkez: 'Adıyaman merkezde yaşayanlar', ilcesiz: 'Adıyaman’da, ilçesi yazılmamış olanlar' };
+  const SUZ_AD = { ata: 'Ata (soydan gelenler)', diger: 'Diğer (evlilikle gelenler)', kadin: 'Kadınlar', erkek: 'Erkekler', sag: 'Yaşayanlar', vefat: 'Vefat edenler', disari: 'Adıyaman dışında yaşayanlar', adiyaman: 'Adıyaman’da yaşayanlar', yersiz: 'Yaşadığı yer yazılmamış olanlar', merkez: 'Adıyaman merkezde yaşayanlar', ilcesiz: 'Adıyaman’da, ilçesi yazılmamış olanlar' };
   const suzgec = (k) => {
     if (suz === 'kadin' || suz === 'erkek') return cinsi(k) === suz[0];
+    if (suz === 'ata' || suz === 'diger') return atadan(k) === (suz === 'ata');
     if (suz === 'vefat') return !!k.vt;
     if (k.vt) return false;
     if (suz === 'sag') return true;
@@ -3840,6 +4023,7 @@ window.AnahtarSoy = (() => {
   function kunyeCumleleri(s) {
     const c = [], bilinmeyen = s.toplam - s.kadin - s.erkek;
     c.push(`Ağacımızda ${s.toplam} kişi var: ${s.kadin} kadın, ${s.erkek} erkek${bilinmeyen ? `; ${bilinmeyen} kişinin cinsiyeti yazılmamış` : ''}.`);
+    if (s.ata < s.toplam) c.push(`Ata soyundan ${s.ata} kişi, evlilikle gelen Diğer ${s.toplam - s.ata} kişi var.`);
     c.push(s.vefat ? `${s.sag} kişi hayatta; vefat eden ${s.vefat} yakınımızı rahmetle anıyoruz.` : 'Çok şükür hepimiz hayattayız.');
     if (s.yas != null) {
       c.push(`Yaşayanların yaş ortalaması ${s.yas}${s.yasli.length < s.sag ? ` (yaşı bilinen ${s.yasli.length} kişiye göre)` : ''}.`);
@@ -3868,12 +4052,12 @@ window.AnahtarSoy = (() => {
     bas.appendChild(ac);
     if (SS) bas.appendChild(dugme('soy-dinle', 'Dinle', () => { if (api) api.dokun(); if (sesKonusuyor()) sesSus(); else soyle(['Ailemizin künyesi.', ...C], true); }));
     kutu.appendChild(bas);
-    if (!kunyeAcik) { kutu.appendChild(el('p', 'soy-kunye-kisa', `${s.toplam} kişi · ${s.kadin} kadın, ${s.erkek} erkek · ${s.sag} yaşayan, ${s.vefat} vefat eden`)); return; }
+    if (!kunyeAcik) { kutu.appendChild(el('p', 'soy-kunye-kisa', `${s.toplam} kişi · Ata ${s.ata}, Diğer ${s.toplam - s.ata} · ${s.kadin} kadın, ${s.erkek} erkek · ${s.sag} yaşayan, ${s.vefat} vefat eden`)); return; }
     const hazirla = (b, anahtar, adet) => { b.disabled = !adet; b.setAttribute('aria-pressed', String(suz === anahtar)); return b; };
     const suzYap = (anahtar) => () => { if (api) api.dokun(); suz = suz === anahtar ? '' : anahtar; if (suz) aileGor = false; listeCiz(); if (suz) listeBasi(); };
     const karo = (sinif, adet, ad, anahtar) => { const b = anahtar ? hazirla(dugme('soy-karo ' + sinif, '', suzYap(anahtar)), anahtar, adet) : el('div', 'soy-karo ' + sinif); b.append(el('b', '', adet == null ? '–' : String(adet)), el('span', '', ad)); return b; };
     const g = el('div', 'soy-karolar');
-    g.append(karo('toplam', s.toplam, 'Kişi'), karo('kadin', s.kadin, 'Kadın', 'kadin'), karo('erkek', s.erkek, 'Erkek', 'erkek'), karo('yas', s.yas, 'Yaş ortalaması'), karo('sag', s.sag, 'Yaşayan', 'sag'), karo('vefat', s.vefat, 'Vefat eden', 'vefat'));
+    g.append(karo('toplam', s.toplam, 'Kişi'), karo('ata', s.ata, 'Ata', 'ata'), karo('diger', s.toplam - s.ata, 'Diğer', 'diger'), karo('kadin', s.kadin, 'Kadın', 'kadin'), karo('erkek', s.erkek, 'Erkek', 'erkek'), karo('yas', s.yas, 'Yaş ortalaması'), karo('sag', s.sag, 'Yaşayan', 'sag'), karo('vefat', s.vefat, 'Vefat eden', 'vefat'));
     /* 0.12.0 · en büyükler: dokununca kişinin yeri gösterilir */
     const enb = el('div', 'soy-enb');
     const enBuyuk = (sinif, ad, k) => { if (!k) return; const b = dugme('soy-enb-k ' + sinif, '', () => { if (api) api.dokun(); listeAc(false); sec(k.id); }), y = el('span', 'yazi'); y.append(el('small', '', ad), el('b', '', tamAd(k))); b.append(y, el('i', '', String(yasi(k)))); b.setAttribute('aria-label', `${ad}: ${tamAd(k)}, ${yasi(k)} yaşında`); enb.appendChild(b); };
