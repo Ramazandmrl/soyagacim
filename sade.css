@@ -553,7 +553,7 @@ html[data-tema="koyu"] .soy-sahne { background: radial-gradient(120% 90% at 50% 
 .soy-tablo:active, .soy-harita:active { cursor: grabbing; }
 .soy-sahne.g-tablo { background: linear-gradient(#f4f1e6, #e7e2d0); }
 html[data-tema="koyu"] .soy-sahne.g-tablo { background: linear-gradient(#232a4a, #171c36); }
-.soy-tablo-ic { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.soy-tablo-ic { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .soy-serit { position: absolute; left: 0; right: 0; background: rgba(58, 56, 102, .045); border-top: 1px solid rgba(58, 56, 102, .12); }
 .soy-serit.tek { background: rgba(58, 56, 102, .1); }
 .soy-serit span { position: absolute; left: 10px; top: 8px; padding: 2px 9px; border-radius: 999px; background: var(--c, #3a3866); color: #fff; font: 600 11px/1.5 system-ui, "Segoe UI", sans-serif; white-space: nowrap; }

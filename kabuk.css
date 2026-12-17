@@ -563,3 +563,6 @@ dialog.soy-pencere.tam .soy-3b { display: none; }
 @media (max-height: 700px) { .sa-ev { padding-top: calc(21dvh + env(safe-area-inset-top, 0px)); } }
 .soy-pencere.alt-menu .soy-gorunum .soy-islem .soy-hikaye { gap: 2px; background: linear-gradient(135deg, #d9480f, #a3195b); color: #fff; }
 .soy-hikaye span { line-height: 1.08; text-align: center; white-space: normal; }
+
+/* 0.14.0 · iPhone, yazısı 16 pikselden küçük alana dokununca sayfayı kendiliğinden büyütür; form yerinden oynamasın */
+@media (pointer: coarse) { .soy-form-sheet label > input, .soy-form-sheet label > select, .soy-form-sheet label > textarea, #soy-ara { font-size: 16px; } }

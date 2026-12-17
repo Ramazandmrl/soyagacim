@@ -51,6 +51,7 @@
     if (!s || !s.iv) return null;
     try { return await coz(s); } catch { return null; }
   }
+  let taslakSira = Promise.resolve(); // taslak yazmaları sıraya girer: silme, kendinden önceki yazmanın önüne geçmez
   async function ayarYaz(ad, nesne) {
     const s = nesne == null ? null : await sifrele(nesne);
     const t = db.transaction('ayar', 'readwrite'), d = t.objectStore('ayar');
@@ -536,11 +537,11 @@
 
   // ---------------------------------------------------------------- açılış
   async function basla() {
-    document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
+    document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => { const d = b.closest('dialog'); if (d.dispatchEvent(new Event('kapat', { cancelable: true }))) d.close(); }));
     /* 0.8.0 · pencere başlığı: Geri bir önceki ekrana döner ("geri" olayı durdurulursa pencerenin kendi içinde bir adım geri gidilmiştir);
        Kapat, ağacın üstünde açık olan pencerelerin hepsini kapatır */
     document.querySelectorAll('[data-geri]').forEach((b) => b.addEventListener('click', () => { const d = b.closest('dialog'); if (d.dispatchEvent(new Event('geri', { cancelable: true }))) d.close(); }));
-    document.querySelectorAll('[data-kapat]').forEach((b) => b.addEventListener('click', () => { for (const d of [...document.querySelectorAll('dialog[open]:not(#dlg-soy)')].reverse()) d.close(); }));
+    document.querySelectorAll('[data-kapat]').forEach((b) => b.addEventListener('click', () => { for (const d of [...document.querySelectorAll('dialog[open]:not(#dlg-soy)')].reverse()) { if (!d.dispatchEvent(new Event('kapat', { cancelable: true }))) return; d.close(); } }));
     $('soy-cikis').addEventListener('click', cikis);
     $('sa-yedek').addEventListener('click', yedekAl);
     $('sa-yukle').addEventListener('click', () => $('sa-dosya').click());
@@ -575,6 +576,9 @@
       sil: (id) => sil(id),
       topluSil: (ids, yaz) => degistir(yaz || [], ids),
       bildir,
+      /* yarım kalan form: cihaz anahtarıyla şifreli, yalnız bu cihazda; eşitlemeye ve yedeğe girmez */
+      taslakYaz: (t) => { taslakSira = taslakSira.then(() => ayarYaz('taslak', t)).catch(() => {}); },
+      taslakOku: () => taslakSira.then(() => ayarOku('taslak')).catch(() => null),
       dokun: () => {},
     }));
     $('sa-gc-tum').addEventListener('click', () => { gcTum = true; gecmisCiz(); });

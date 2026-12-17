@@ -643,6 +643,14 @@ window.AnahtarSoy = (() => {
     }
   }
 
+  /* 0.14.0 · telefonun belleği: aynı anda yalnız açık görünümün tuvali durur. "Hafif çizim" seçiliyse (ya da uygulama telefonda
+     beklenmedik biçimde kapandıysa kendiliğinden) 3B ve harita daha az ayrıntıyla çizilir. */
+  const PARMAKLI = window.matchMedia('(pointer: coarse)').matches;
+  let HAFIF = false;
+  try { HAFIF = localStorage.getItem('soyagacim-hafif') === '1'; } catch { /* okunamıyor */ }
+  const oran3b = () => Math.min(HAFIF ? 1.1 : PARMAKLI ? 1.6 : 2, window.devicePixelRatio || 1);
+  const USTLER = ['dlg-soy-kisi', 'dlg-soy-hizli', 'dlg-soy-toplu', 'dlg-soy-sil', 'dlg-soy-ayar', 'dlg-soy-hikaye', 'dlg-sa-parola', 'dlg-sa-esit'].map($);
+  const ortulu = () => USTLER.some((d) => d.open); // üstte pencere varken arkadaki ağaç boşuna çizilmez
   let gl = null, PR = null, TB = null, kayip = false, hazir = false, kirli = true;
   let tuval = null, W = 0, H = 0, adetKati = 0, adetSaydam = 0;
   const FOV = 36 * Math.PI / 180;
@@ -654,7 +662,7 @@ window.AnahtarSoy = (() => {
   const FS_Z = 'precision mediump float;uniform sampler2D uDoku;uniform sampler2D uKoy;uniform sampler2D uTarla;uniform vec2 uTar;uniform vec3 uTon;uniform vec3 uPus;uniform vec4 uAyar;varying vec2 vUv;varying vec2 vKoy;void main(){vec2 d=vUv-.5;if(length(d)>uAyar.x)discard;float k=length(vKoy-.5);vec3 c=texture2D(uDoku,vUv).rgb;float l=dot(c,vec3(.36,.5,.14));c=mix(c,texture2D(uTarla,vKoy*uTar.y).rgb*(l*1.5+.28),uTar.x*smoothstep(.16,.34,l));c=mix(c,texture2D(uKoy,clamp(vKoy,0.,1.)).rgb,uAyar.w*(1.-smoothstep(uAyar.y,.5,k)));c*=uTon;c=mix(c,uPus,smoothstep(uAyar.z*.45,uAyar.z,k));gl_FragColor=vec4(c,1.);}';
   function glKur() {
     gl = null;
-    try { gl = tuval.getContext('webgl', { antialias: true, alpha: true }) || tuval.getContext('experimental-webgl', { antialias: true, alpha: true }); } catch { gl = null; }
+    try { gl = tuval.getContext('webgl', { antialias: !HAFIF, alpha: true }) || tuval.getContext('experimental-webgl', { antialias: !HAFIF, alpha: true }); } catch { gl = null; }
     if (!gl) return;
     try {
       const derle = (tur, kod) => { const s = gl.createShader(tur); gl.shaderSource(s, kod); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('gölgelendirici'); return s; };
@@ -787,9 +795,10 @@ window.AnahtarSoy = (() => {
     if (!tuval) return;
     const w = tuval.parentElement.clientWidth, h = tuval.parentElement.clientHeight; // sahne: tuval gizliyken de ölçülür
     if (!w || !h) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    if (tuval.width !== Math.round(w * dpr) || tuval.height !== Math.round(h * dpr)) { tuval.width = Math.round(w * dpr); tuval.height = Math.round(h * dpr); }
     W = w; H = h;
+    if (gorunus !== 'maket') { if (tuval.width > 1) tuval.width = tuval.height = 1; return; } // 0.14.0: 3B kapalıyken ekran belleği tutulmaz
+    const dpr = oran3b();
+    if (tuval.width !== Math.round(w * dpr) || tuval.height !== Math.round(h * dpr)) { tuval.width = Math.round(w * dpr); tuval.height = Math.round(h * dpr); }
   }
   /* açık kart ağacın üstünü örtmesin: bakış kartın boş bıraktığı alana ortalanır */
   function gorunum() {
@@ -905,7 +914,7 @@ window.AnahtarSoy = (() => {
     if (gorunus === 'tablo') { tabloKare(); return; }
     if (gorunus === 'harita') { haritaKare(simdi); return; }
     const k = azHareket.matches ? 1 : 0.14;
-    if (!azHareket.matches && !parmak.size && !secili && !$('dlg-soy-kisi').open && simdi - hareket > 6000) hedef.th += 0.0011;
+    if (!azHareket.matches && !parmak.size && !secili && !ortulu() && simdi - hareket > 6000 && simdi - hareket < 51000) hedef.th += 0.0011; // 0.14.0: 45 sn döner, sonra dinlenir
     const fark = Math.abs(hedef.th - kam.th) + Math.abs(hedef.ph - kam.ph) + Math.abs(hedef.uz - kam.uz) / kam.uz + (Math.abs(hedef.h[0] - kam.h[0]) + Math.abs(hedef.h[1] - kam.h[1]) + Math.abs(hedef.h[2] - kam.h[2])) / kam.uz;
     if (fark < 2e-4 && !kirli) return;
     kam.th += (hedef.th - kam.th) * k; kam.ph += (hedef.ph - kam.ph) * k; kam.uz += (hedef.uz - kam.uz) * k;
@@ -1067,7 +1076,8 @@ window.AnahtarSoy = (() => {
     };
     $('soy-geri').addEventListener('click', () => { if (!geriAdim(true)) $('dlg-soy').close(); });
     /* 0.8.0 · Hızlı girişte Geri önce bir önceki adıma döner */
-    $('dlg-soy-hizli').addEventListener('geri', (e) => { if (HZ > 1) { e.preventDefault(); HZ = HZ === 3 && $('soy-h-kim').value && !hzKim ? 1 : HZ - 1; hzSecim = -1; $('soy-h-hata').textContent = ''; hizliCiz(); (HZ === 1 ? $('soy-h-ad') : $('soy-h-kim')).focus(); } });
+    const hzGeri = () => { if (HZ < 2) return false; HZ = HZ === 3 && $('soy-h-kim').value && !hzKim ? 1 : HZ - 1; hzSecim = -1; $('soy-h-hata').textContent = ''; hizliCiz(); (HZ === 1 ? $('soy-h-ad') : $('soy-h-kim')).focus(); return true; };
+    $('dlg-soy-hizli').addEventListener('geri', (e) => { if (hzGeri()) e.preventDefault(); });
     for (const [alan, kutu] of [['soy-f-soyad', 'soy-f-soyad-oneri'], ['soy-h-soyad', 'soy-h-soyad-oneri']]) soyadOneriBagla($(alan), $(kutu));
     let escZ = -1e9;
     document.addEventListener('keydown', (e) => { // klavye: Esc burada karşılanır, pencerenin kendiliğinden kapanması önlenir
@@ -1083,6 +1093,30 @@ window.AnahtarSoy = (() => {
       if (document.querySelector('dialog[open]:not(#dlg-soy)')) { tut(); return; } // üstte başka pencere var: yalnız o kapanır
       if (geriAdim()) tut();
     });
+    /* 0.14.0: geri hareketini pencere yakalayamazsa (iPhone'da kenardan kaydırma) sayfadan çıkılmaz, bir adım geri gidilir */
+    window.addEventListener('popstate', () => {
+      if (!$('dlg-soy').open) return;
+      try { history.pushState({ soy: 1 }, ''); } catch { /* geçmiş yok */ }
+      const ust = [...document.querySelectorAll('dialog[open]:not(#dlg-soy)')].pop();
+      if (ust) { if (ust.dispatchEvent(new Event('cancel', { cancelable: true }))) ust.close(); } else if (!geriAdim()) $('dlg-soy').close();
+    });
+    document.addEventListener('visibilitychange', () => {
+      nobetYaz();
+      if (document.visibilityState === 'hidden') { taslakYaz(true); if ($('dlg-soy').open) haritaBirak(15000); } else {
+        clearTimeout(birakZ); kirli = true;
+        if ($('dlg-soy').open && gorunus === 'harita') ghKur();
+      }
+    });
+    window.addEventListener('pagehide', () => { taslakYaz(true); try { localStorage.removeItem('soyagacim-nobet'); } catch { /* saklanamıyor */ } });
+    window.addEventListener('pageshow', nobetYaz);
+    /* 0.14.0: yazılmış bilgi yanlışlıkla gitmez. Geri hareketi dolu formu kapatmaz; Geri, Kapat ve Bitti ikinci dokunuşu bekler. */
+    koru($('dlg-soy-kisi'), formKirli);
+    koru($('dlg-soy-hizli'), () => !!(str($('soy-h-ad').value) || str($('soy-h-soyad').value)), hzGeri);
+    koru($('dlg-soy-toplu'), () => [...$('soy-t-form').querySelectorAll('input')].some((i) => i.type === 'text' && str(i.value)));
+    $('dlg-soy-hizli').addEventListener('close', () => { taslakSil(); hizliBitti(); });
+    $('dlg-soy-kisi').addEventListener('close', () => { taslakSil(); if ($('dlg-soy').open && gorunus === 'harita') ghKur(); }); // fotoğraf seçerken bırakılan harita geri gelir
+    enterBagla($('soy-form')); enterBagla($('soy-t-form')); enterBagla($('soy-h-form'), () => { if (HZ < 3) hizliIleri(); });
+    for (const f of ['soy-form', 'soy-h-form']) $(f).addEventListener('input', () => taslakYaz());
     /* v46: ses düğmesi, tarih alanları ve il listesi */
     const sesYaz = () => { $('soy-ses').setAttribute('aria-pressed', String(sesAcik)); $('soy-ses').setAttribute('aria-label', sesAcik ? 'Ses açık. Kapat' : 'Ses kapalı. Aç'); };
     sesYaz();
@@ -1114,7 +1148,7 @@ window.AnahtarSoy = (() => {
     $('soy-aile').addEventListener('click', () => { dokundu(); aileGor = !aileGor; eksikGor = false; suz = ''; listeCiz(); listeBasi(); });
     /* v49: bilgisi eksik kişiler · hızlı girişten eksikler listesine geçiş */
     $('soy-eksik').addEventListener('click', () => { dokundu(); eksikGor = !eksikGor; if (eksikGor) { aileGor = false; coklu = false; secilenler = []; suz = ''; cokluIsaretle(); } listeCiz(); listeBasi(); });
-    $('soy-h-eksik').addEventListener('click', () => { $('dlg-soy-hizli').close(); eksikAc(); });
+    $('soy-h-eksik').addEventListener('click', () => { const d = $('dlg-soy-hizli'); if (d.dispatchEvent(new Event('kapat', { cancelable: true }))) { d.close(); eksikAc(); } });
     for (const id of ['soy-hk-ac', 'sa-hikaye', 'soy-ay-hk']) $(id).addEventListener('click', () => hikayeAc()); // alt menü · giriş ekranı · Ayarlar
     $('soy-hk-geri').addEventListener('click', () => hikayeGit(-1));
     $('soy-hk-ileri').addEventListener('click', () => hikayeGit(1));
@@ -1146,7 +1180,7 @@ window.AnahtarSoy = (() => {
     $('soy-form').addEventListener('submit', (e) => { e.preventDefault(); kaydet(); });
     $('soy-f-soyad').addEventListener('input', soyadNotYaz);
     for (const r of document.querySelectorAll('input[name="soy-f-c"]')) r.addEventListener('change', soyadNotYaz);
-    $('soy-foto-sec').addEventListener('click', () => $('soy-foto-dosya').click());
+    $('soy-foto-sec').addEventListener('click', () => { taslakYaz(true); ghSil(); $('soy-foto-dosya').click(); }); // 0.14.0: kamera açılırken telefon uygulamayı kapatırsa yazılanlar geri gelir
     $('soy-foto-dosya').addEventListener('change', fotoSecildi);
     $('soy-foto-sil').addEventListener('click', () => { form.f = ''; fotoGoster(); });
     $('soy-sil').addEventListener('click', silIste);
@@ -1410,8 +1444,14 @@ window.AnahtarSoy = (() => {
     kirli = false;
     return true;
   }
+  let tabloOynar = 0;
   function tabloKare() {
-    if (!yaklas(TT, TH2, 400)) return;
+    if (!yaklas(TT, TH2, 400)) { // 0.14.0: kalabalık ailede tablo çok geniştir; dururken ayrı katman olarak bellekte tutulmaz
+      if (tabloOynar && performance.now() - tabloOynar > 400) { tabloOynar = 0; $('soy-tablo-ic').style.willChange = ''; }
+      return;
+    }
+    if (!tabloOynar) $('soy-tablo-ic').style.willChange = 'transform';
+    tabloOynar = performance.now();
     $('soy-tablo-ic').style.transform = `translate(${TT.x.toFixed(1)}px,${TT.y.toFixed(1)}px) scale(${TT.s.toFixed(4)})`;
     bagCiz();
   }
@@ -1605,9 +1645,19 @@ window.AnahtarSoy = (() => {
   const ghYolda = () => ghAcik && !!GH && !GH.hazir() && !GH.bozuk; // yükleniyor
   function ghKur() {
     if (!ghAcik || !window.SoyGercek || !HM) return;
-    if (!GH) GH = window.SoyGercek($('soy-gercek'), ghHaber);
+    if (!GH) GH = window.SoyGercek($('soy-gercek'), ghHaber, () => ({ hafif: HAFIF, oran: Math.min(HAFIF ? 1 : PARMAKLI ? 1.5 : 2, window.devicePixelRatio || 1), parca: HAFIF ? 12 : PARMAKLI ? 30 : 80 }));
     if (navigator.onLine !== false) { if (GH.bozuk) GH.yeniden(); else GH.kur(); }
     ghHaber();
+  }
+  /* 0.14.0: haritadan çıkınca (ya da uygulama arkaya geçince) harita bellekten atılır; dönünce yeniden kurulur */
+  let birakZ = 0;
+  function haritaBirak(sure) {
+    clearTimeout(birakZ);
+    birakZ = setTimeout(() => {
+      if (gorunus === 'harita' && document.visibilityState === 'visible' && $('dlg-soy').open) return;
+      ghSil(); HTABAN = null; HTABAN_A = ''; HTABAN_B = null;
+      const t = $('soy-harita-tuval'); if (t.width > 1) t.width = t.height = 1;
+    }, sure);
   }
   function ghSil() { if (GH) GH.sil(); KONUM.clear(); MAHKONUM.clear(); MAH_AD.clear(); ghBekle = 0; ghUcus = null; ghHaber(); }
   function ghHaber() {
@@ -1620,7 +1670,7 @@ window.AnahtarSoy = (() => {
       if (!v && YOLCU && !ghElle && gorunus === 'harita') { if (YOLCU.bitti) yolcuBitir(); else yolculuk(YOLCU.id, true); } // yol ortasında kesilirse çizim haritada baştan
       else if (!v && HH2.s > 64) { HH2.s = HV.s = 64; HH2.x = HV.x = cx - C[0] * 64; HH2.y = HV.y = cy - C[1] * 64; } // çizim haritada bu kadar yakınlık yok
       else if (v && YOLCU && YOLCU.bitti && !ghElle) { const n = HM && HM.noktalar.get(YOLCU.D[YOLCU.D.length - 1].key); if (n) ghUc([n.X, n.Y], yakinOlcek(alan)); YOLCU.evde = false; YOLCU.ara = 0; } // gerçek harita geri gelince yeniden mahalleye inilir
-      if (v) haritaAdlar();
+      if (v) { haritaAdlar(); HTABAN = null; HTABAN_A = ''; HTABAN_B = null; }
       if ($('dlg-soy').open) ipucuYaz();
     }
     if (ghVar) ghKonum();
@@ -2383,12 +2433,13 @@ window.AnahtarSoy = (() => {
     for (const y of YB) y.el.style.transform = `translate(${y.n.ex.toFixed(1)}px,${y.n.ey.toFixed(1)}px) translate(-50%,-15px)`;
   }
   function haritaKare(simdi) {
+    if (ortulu() && !kirli) return; // 0.14.0: üstte form varken harita çizilmez, parça indirilmez
     if (ghBekle && (ghVar || !ghYolda() || simdi > ghBekle)) { ghBekle = 0; if (secili && !yolculuk(secili, true)) haritaOdak(); }
     if (ghVar) { ghKay(); evAdim(simdi); }
     if (ghUcus && !(YOLCU && !YOLCU.bitti)) { ghUcusAdim(simdi); kirli = false; sonHarita = simdi; haritaCizim(simdi); bagCiz(); return; }
     if (YOLCU && !YOLCU.bitti) { yolcuAdim(simdi); kirli = false; sonHarita = simdi; haritaCizim(simdi); bagCiz(); return; }
     const oynadi = yaklas(HV, HH2, 300);
-    if (!oynadi && (azHareket.matches || simdi - sonHarita < 46)) return; // durgun haritada hareketli katman saniyede ~20 kare
+    if (!oynadi && (azHareket.matches || simdi - sonHarita < (simdi - hareket > 15000 ? 180 : 46))) return; // durgun haritada hareketli katman saniyede ~20 kare
     sonHarita = simdi;
     haritaCizim(simdi);
     if (oynadi) bagCiz();
@@ -2472,6 +2523,8 @@ window.AnahtarSoy = (() => {
       tonlar.appendChild(d);
     }
     secim($('soy-ay-harita'), [['gercek', 'Gerçek harita', 'Sokaklar ve binalar, internetle'], ['cizim', 'Çizim harita', 'İnternetsiz çalışır']], ghAcik ? 'gercek' : 'cizim', gercekAyarla);
+    secim($('soy-ay-cizim'), [['tam', 'Tam çizim', 'En ayrıntılı'], ['hafif', 'Hafif çizim', 'Telefon zorlanıyorsa']], HAFIF ? 'hafif' : 'tam', hafifAyarla);
+    { const p = $('soy-ay-kapanma'), yazi = kapanmaYazi(); p.textContent = yazi; p.hidden = !yazi; }
     secim($('soy-ay-hikaye'), [['sahne', 'Sahne', 'Her durak bir tablo'], ['harita', 'Harita', 'Yollar harita üstünde']], hkKip, hikayeKipAyarla);
     liste.replaceChildren();
     if (!L.length) liste.appendChild(el('li', 'bos', 'Henüz kimseye anahtar rol verilmedi.'));
@@ -3043,7 +3096,8 @@ window.AnahtarSoy = (() => {
     try { localStorage.setItem('soyagacim-gorunus', ad); } catch { /* saklanamıyor */ }
     const sahne = tuval.parentElement;
     for (const g of ['tablo', 'maket', 'harita']) { sahne.classList.toggle('g-' + g, g === ad); $('soy-g-' + g).setAttribute('aria-pressed', String(g === ad)); }
-    if (ad !== 'harita') ghHaber();
+    if (ad === 'harita') clearTimeout(birakZ); else { ghHaber(); haritaBirak(ad === 'maket' ? 0 : 5000); }
+    nobetYaz();
     tuval.hidden = ad !== 'maket'; $('soy-etiketler').hidden = ad !== 'maket';
     $('soy-tablo').hidden = ad !== 'tablo'; $('soy-harita').hidden = ad !== 'harita';
     $('soy-tema').hidden = ad !== 'tablo'; // artalan rengi yalnız tabloda
@@ -3122,17 +3176,58 @@ window.AnahtarSoy = (() => {
     yukle();
     secili = ''; iz = []; gorIz = []; seciliYer = null; yolcuSil();
     temaAyarla(tema);
+    /* 0.14.0: telefonun geri hareketi sayfadan çıkmasın diye tarayıcı geçmişine bir adım konur (bkz. popstate) */
+    try { if (!history.state || history.state.soy !== 1) history.pushState({ soy: 1 }, ''); } catch { /* geçmiş yok */ }
     kur(); maketEski = true; ustCiz(); listeAc(false);
     gorunusAyarla(gorunus, true);
     if (gorunus === 'maket') { kam.uz = hedef.uz * 1.45; kam.th = hedef.th - 0.55; hareket = performance.now() - 3500; } // açılışta ağaca doğru süzülür
     kirli = true;
     cancelAnimationFrame(kare);
     kare = requestAnimationFrame(kareCiz);
+    if (nobetNotu) { api.bildir(nobetNotu, 6500); nobetNotu = ''; }
+    taslakAc();
+  }
+  /* 0.14.0 · nöbet: ağaç ekrandayken cihazda küçük bir iz durur; düzgün kapanışta ve arkaya geçişte silinir. Açılışta iz
+     duruyorsa telefon uygulamayı kendisi kapatmıştır: ağaç Tablo'da ve hafif çizimle açılır. Yalnız görünüm adı ve saat yazılır. */
+  let nobetNotu = '';
+  function nobetYaz() {
+    try {
+      if (PARMAKLI && $('dlg-soy').open && document.visibilityState === 'visible') localStorage.setItem('soyagacim-nobet', gorunus + '|' + Date.now());
+      else localStorage.removeItem('soyagacim-nobet');
+    } catch { /* saklanamıyor */ }
+  }
+  function nobetBak() {
+    try {
+      const iz2 = localStorage.getItem('soyagacim-nobet');
+      if (!iz2) return;
+      localStorage.removeItem('soyagacim-nobet');
+      const [g, z] = iz2.split('|');
+      localStorage.setItem('soyagacim-kapanma', JSON.stringify({ g: ['tablo', 'maket', 'harita'].includes(g) ? g : 'tablo', z: Number(z) || 0 }));
+      HAFIF = true; localStorage.setItem('soyagacim-hafif', '1');
+      gorunus = 'tablo';
+      nobetNotu = 'Uygulama az önce kendiliğinden kapandı. Daha hafif çizimle açtım; Ayarlar › Görünüm’den değiştirebilirsin.';
+    } catch { /* okunamıyor */ }
+  }
+  function kapanmaYazi() {
+    try {
+      const k = JSON.parse(localStorage.getItem('soyagacim-kapanma') || 'null');
+      if (!k || !k.z) return '';
+      const t = new Date(k.z), iki = (n) => String(n).padStart(2, '0');
+      return `Son kendiliğinden kapanma: ${iki(t.getDate())}.${iki(t.getMonth() + 1)}.${t.getFullYear()} ${iki(t.getHours())}:${iki(t.getMinutes())}, ${{ tablo: 'Tablo', maket: '3B', harita: 'Harita' }[k.g]} açıkken.`;
+    } catch { return ''; }
+  }
+  function hafifAyarla(v) {
+    HAFIF = v === 'hafif';
+    try { localStorage.setItem('soyagacim-hafif', HAFIF ? '1' : '0'); } catch { /* saklanamıyor */ }
+    boyutla();
+    if (gorunus === 'harita') { ghSil(); if ($('dlg-soy').open) ghKur(); }
+    kirli = true;
   }
   let geriAc = false; // geri hareketi durdurulamadıysa pencere kapanır kapanmaz yeniden açılır
   function kapandi() {
     if (geriAc) { geriAc = false; if (A) { try { $('dlg-soy').showModal(); return; } catch { /* açılamadı: olağan kapanış */ } } }
     cancelAnimationFrame(kare); kare = 0;
+    nobetYaz(); haritaBirak(0); if (tuval.width > 1) tuval.width = tuval.height = 1;
     parmak.clear(); gorListe(false); yolcuSil(); ghSil(); sesKapat(); // pencere kapalıyken harita hizmetine bağlanılmaz
     $('dlg-soy').classList.remove('tam'); $('soy-tam').setAttribute('aria-pressed', 'false'); $('soy-tam-don').hidden = true;
     try { sessionStorage.removeItem('soyagacim-acik'); } catch { /* saklanamıyor */ }
@@ -3176,12 +3271,12 @@ window.AnahtarSoy = (() => {
     rozetYaz();
   }
   /* kayıtlar değişince: düzen, sahne ve etiketler yeniden kurulur; bakış yerinde kalır */
-  function yenile() {
+  function yenile(sonra) {
     yukle();
     if (!K.has(secili)) secili = '';
     if (bakis && !K.has(bakis)) bakis = '';
     iz = iz.filter((id) => K.has(id)); seciliYer = null;
-    kur(); maketEski = true; gorunumHazirla(); ustCiz(); ipucuYaz(); kartCiz();
+    kur(); maketEski = true; if (sonra) hzEski = true; else gorunumHazirla(); ustCiz(); ipucuYaz(); kartCiz();
     kirli = true;
     if ($('soy-liste').classList.contains('acik')) listeCiz();
   }
@@ -3505,7 +3600,7 @@ window.AnahtarSoy = (() => {
     const satir = (k, i, sira, rol) => {
       gorunen.add(k.id);
       const secik = secilenler.includes(k.id), yas = yasi(k), sn = sonrakiler(k.id).toplam, eks = eksikGor ? tumEksik(k) : [];
-      const b = dugme(`soy-satir${k.c ? ' c-' + k.c : ''}${k.vt ? ' vefat' : ''}${secik ? ' secik' : ''}`, '', () => { if (coklu) cokluDokun(k.id); else if (eksikGor) { listeAc(false); sec(k.id); eksikAkis = true; formAc({ tur: 'duzenle', kisi: k }); } else { listeAc(false); sec(k.id); } });
+      const b = dugme(`soy-satir${k.c ? ' c-' + k.c : ''}${k.vt ? ' vefat' : ''}${secik ? ' secik' : ''}`, '', () => { if (coklu) cokluDokun(k.id); else if (eksikGor) { eksikAkis = true; formAc({ tur: 'duzenle', kisi: k }); } else { listeAc(false); sec(k.id); } });
       if (coklu) b.setAttribute('aria-pressed', String(secik));
       b.setAttribute('aria-label', `${tamAd(k)}${rol ? ', ' + rol : ''}${yas != null && yas >= 0 ? ', ' + yas + ' yaşında' : ''}, kendisinden sonra ${sn} kişi`);
       const y = el('span', 'soy-satir-yazi');
@@ -3943,6 +4038,74 @@ window.AnahtarSoy = (() => {
   // ---------------------------------------------------------------- kişi formu
   let form = null, eksikAkis = false; // { tur, kisi (ilgili kişi), f (fotoğraf), id (düzenlenen) } · eksikAkis: kayıttan sonra eksikler listesine dönülür
   const BASLIK = { ben: 'Önce kendini ekle', anne: 'Annesini ekle', baba: 'Babasını ekle', es: 'Eşini ekle', cocuk: 'Çocuğunu ekle', kardes: 'Kardeşini ekle' };
+  /* 0.14.0 · formu koruma, yarım kalan yazı ve klavye */
+  const FALAN = ['soy-f-ad', 'soy-f-soyad', 'soy-f-dt', 'soy-f-dy', 'soy-f-vt', 'soy-f-il', 'soy-f-ilce', 'soy-f-mah', 'soy-f-mezar', 'soy-f-not', 'soy-f-is', 'soy-f-diger'];
+  const formHal = () => ({ alan: FALAN.map((id) => $(id).value), c: (document.querySelector('input[name="soy-f-c"]:checked') || {}).value || '', f: form ? form.f : '' });
+  const formKirli = () => !!form && form.ilk != null && JSON.stringify(formHal()) !== form.ilk;
+  function koru(d, dolu, adim) {
+    let uyari = -1e9, yeniden = false;
+    const not = (y) => { if (api) api.bildir(y, 5200); }, tut = (e) => { if (e.cancelable) e.preventDefault(); else yeniden = true; };
+    d.addEventListener('cancel', (e) => {
+      if (e.target !== d) return; // fotoğraf seçmekten vazgeçmek de bu olayı yollar
+      if (adim && adim()) { tut(e); return; }
+      if (dolu()) { tut(e); not('Yazdıkların duruyor. Bitirince kaydet; kaydetmeden çıkmak için yukarıdaki Geri düğmesine dokun.'); }
+    });
+    for (const ad of ['geri', 'kapat']) d.addEventListener(ad, (e) => {
+      if (e.defaultPrevented || !dolu() || performance.now() - uyari < 7000) return;
+      uyari = performance.now(); e.preventDefault();
+      not('Yazdıkların henüz kaydedilmedi. Kaydetmeden çıkmak için bir kez daha dokun.');
+    });
+    d.addEventListener('close', (e) => {
+      uyari = -1e9;
+      if (!yeniden) return;
+      yeniden = false; e.stopImmediatePropagation(); // tarayıcı kapanmayı durdurtmadıysa pencere yazılanlarla yeniden açılır
+      try { d.showModal(); not('Yazdıkların duruyor. Bitirince kaydet; kaydetmeden çıkmak için yukarıdaki Geri düğmesine dokun.'); } catch { /* açılamadı */ }
+    });
+  }
+  /* telefon klavyesindeki "git / enter" formu kaydedip kapatmaz: sıradaki alana geçer, son alanda klavyeyi kapatır */
+  function enterBagla(f, son) {
+    for (const i of f.querySelectorAll('input[type="text"]')) i.enterKeyHint = 'next';
+    f.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.isComposing || e.target.tagName !== 'INPUT') return;
+      e.preventDefault();
+      if (e.target.type !== 'text') return;
+      const L = [...f.querySelectorAll('input[type="text"], textarea, select')].filter((x) => x.offsetParent), s = L[L.indexOf(e.target) + 1];
+      if (s) s.focus(); else { e.target.blur(); if (son) son(); }
+    });
+  }
+  /* yarım kalan yazı cihaz anahtarıyla şifreli saklanır; kaydedince ya da formdan çıkınca silinir. Telefon uygulamayı
+     kapatırsa ağaç yeniden açılınca form kaldığı yerden gelir. */
+  let taslakZ = 0, taslakVar = false;
+  function taslakYaz(hemen) {
+    clearTimeout(taslakZ);
+    if (!api || !api.acik()) return;
+    if (!hemen) { taslakZ = setTimeout(() => taslakYaz(true), 400); return; }
+    let t = null;
+    if ($('dlg-soy-kisi').open && formKirli()) t = { tur: 'kisi', form: { tur: form.tur, kisi: form.kisi, id: form.id }, hal: formHal(), eksik: eksikAkis };
+    else if ($('dlg-soy-hizli').open && (str($('soy-h-ad').value) || str($('soy-h-soyad').value))) t = { tur: 'hizli', ad: $('soy-h-ad').value, soyad: $('soy-h-soyad').value, kim: $('soy-h-kim').value, HZ, hzKim };
+    if (t) { taslakVar = true; api.taslakYaz({ ...t, z: Date.now() }); } else taslakSil();
+  }
+  function taslakSil() { clearTimeout(taslakZ); if (taslakVar && api) { taslakVar = false; api.taslakYaz(null); } }
+  async function taslakAc() {
+    const t = await api.taslakOku();
+    if (!t || !$('dlg-soy').open || ortulu()) return;
+    taslakVar = true;
+    if (Date.now() - t.z > 7 * 864e5) { taslakSil(); return; }
+    if (t.tur === 'hizli' && K.size) {
+      hizliAc();
+      $('soy-h-ad').value = t.ad; $('soy-h-soyad').value = t.soyad; $('soy-h-kim').value = K.has(t.kim) ? t.kim : '';
+      HZ = t.HZ; hzKim = t.hzKim; hizliCiz();
+    } else if (t.tur === 'kisi' && (t.form.tur === 'ben' ? !K.size : K.has(t.form.kisi))) {
+      if (t.eksik) eksikAc();
+      formAc({ tur: t.form.tur, kisi: K.get(t.form.kisi) });
+      if (!$('dlg-soy-kisi').open) { taslakSil(); return; }
+      eksikAkis = !!t.eksik; form.f = t.hal.f;
+      FALAN.forEach((id, i) => { $(id).value = t.hal.alan[i]; });
+      for (const r of document.querySelectorAll('input[name="soy-f-c"]')) r.checked = r.value === t.hal.c;
+      mezarSatiri(); ilceListele(); mahalleListele(); soyadNotYaz(); fotoGoster();
+    } else { taslakSil(); return; }
+    api.bildir('Yarım kalan yazdıkların geri geldi.', 4600);
+  }
   function formAc(o) {
     if (!api.acik()) return;
     const k = o.kisi || null;
@@ -3961,6 +4124,7 @@ window.AnahtarSoy = (() => {
     $('soy-form-hata').textContent = '';
     soyadNotYaz();
     fotoGoster();
+    form.ilk = JSON.stringify(formHal());
     $('dlg-soy-kisi').showModal();
     $('soy-f-ad').focus();
   }
@@ -3997,10 +4161,10 @@ window.AnahtarSoy = (() => {
       t.getContext('2d').drawImage(bmp, (bmp.width - kenar) / 2, (bmp.height - kenar) / 2, kenar, kenar, 0, 0, 256, 256);
       if (bmp.close) bmp.close();
       form.f = t.toDataURL('image/jpeg', 0.8);
-      fotoGoster();
+      fotoGoster(); taslakYaz();
     } catch { $('soy-form-hata').textContent = 'Bu dosya fotoğraf olarak açılamadı.'; }
   }
-  async function kaydet() {
+  async function kaydet(hizlidan) { // hizlidan: Hızlı giriş açık kalır; arkadaki ağaç pencere kapanınca bir kez yenilenir
     if (!form || !api.acik()) return;
     api.dokun();
     const al = (id) => str($(id).value);
@@ -4057,14 +4221,20 @@ window.AnahtarSoy = (() => {
     try {
       await api.topluYaz([...yaz.values()].map(kayit));
       $('dlg-soy-kisi').close();
-      const tur = form.tur;
+      const tur = form.tur, eksikten = eksikAkis, yer = $('soy-liste').scrollTop;
       form = null;
-      yenile();
-      if (tur !== 'duzenle') butunu(false); // ağaç büyüdü: önce bütünü, sonra yeni kişi
-      sec(yeni.id);
+      if (hizlidan) hzSon = yeni.id;
+      yenile(hizlidan);
+      if (!hizlidan && !eksikten) {
+        if (tur !== 'duzenle') butunu(false); // ağaç büyüdü: önce bütünü, sonra yeni kişi
+        sec(yeni.id);
+      }
       if (yayilan) api.bildir(`Kaydedildi. Soyadı ${yayilan} kişide daha “${yeni.soyad}” oldu (erkek soyu ve eşleri). Geri almak için: Ayarlar › Geçmiş.`, 5600);
       else api.bildir(tur === 'duzenle' ? 'Kaydedildi' : `${tamAd(yeni)} ağaca eklendi`);
-      if (eksikAkis) { eksikAkis = false; if (eksikler().length) eksikAc(); else api.bildir('Eksik bilgi kalmadı'); }
+      if (eksikten) { // liste açık ve yerinde durur; bilgisi tamamlanan kişi listeden düşer
+        eksikAkis = false;
+        if (!eksikler().length) { listeAc(false); api.bildir('Eksik bilgi kalmadı'); } else if (!$('soy-liste').classList.contains('acik')) eksikAc(); else $('soy-liste').scrollTop = yer;
+      }
     } catch { $('soy-form-hata').textContent = 'Kaydedilemedi.'; }
   }
   /* 0.4.0 · silme: kişi kartındaki "Kişiyi sil" (ve formdaki aynı düğme) bir onay penceresi açar. Kişi tamamen silinir;
@@ -4135,6 +4305,14 @@ window.AnahtarSoy = (() => {
      yoldan (kaydet) geçer: anne, baba, eş ve çocuk bağları tek yerde kurulur. */
   let HZ = 1; // hangi adımdayız
   const HZ_BAG = [['anne', 'k', 'Annesi'], ['baba', 'e', 'Babası'], ['es', '', 'Eşi'], ['cocuk', 'e', 'Oğlu'], ['cocuk', 'k', 'Kızı'], ['kardes', 'e', 'Erkek kardeşi'], ['kardes', 'k', 'Kız kardeşi']];
+  let hzSon = '', hzEski = false; // son eklenen kişi · arkadaki ağaç yenilenmeyi bekliyor
+  function hizliBitti() {
+    const id = hzSon, eski = hzEski;
+    hzSon = ''; hzEski = false;
+    if (!eski || !$('dlg-soy').open) return;
+    gorunumHazirla(); kirli = true;
+    if (id && !$('soy-liste').classList.contains('acik')) { butunu(false); sec(id); }
+  }
   let hzSecim = -1, hzKim = false; // hzKim: "Kiminle ilişkili?" adımı gösterildi
   function hizliKisiler() {
     const s = $('soy-h-kim'), eski = s.value, bos = el('option', '', 'Kişi seç…');
@@ -4194,10 +4372,11 @@ window.AnahtarSoy = (() => {
     const cins = tur === 'es' ? (k.c === 'e' ? 'k' : k.c === 'k' ? 'e' : '') : c;
     for (const r of document.querySelectorAll('input[name="soy-f-c"]')) r.checked = r.value === cins;
     $('soy-form-hata').textContent = '';
-    await kaydet();
+    await kaydet(true);
     if (form) { form = null; hata.textContent = $('soy-form-hata').textContent || 'Kaydedilemedi.'; return; }
     const yeniAd = [ad, $('soy-f-soyad').value].filter(Boolean).join(' '), bag = HZ_BAG[hzSecim][2].toLocaleLowerCase('tr');
     $('soy-form').reset();
+    taslakSil();
     hizliKisiler(); $('soy-h-kim').value = k.id;
     $('soy-h-ad').value = ''; $('soy-h-soyad').value = '';
     HZ = 1; hzSecim = -1;
@@ -4232,6 +4411,7 @@ window.AnahtarSoy = (() => {
     HZ = 1; hzSecim = -1;
   }
 
+  nobetBak(); // iz, ilk pageshow onu silmeden okunur
   function baslat(verilen) { api = verilen; }
   /* eşitlemeyle öteki cihazdan kayıt geldiğinde ağaç yeniden kurulur; açık bir form ya da pencere varsa kapanması beklenir */
   let tazeZ = 0;

@@ -3,7 +3,7 @@
    Hizmet internet adresini ve bakılan bölgeyi görür. Aile adı, kayıt ya da işaret GÖNDERİLMEZ: işaretler bu haritanın
    üstündeki tuvalde, cihazda çizilir. İnternet yoksa ya da hizmet yanıt vermezse soy.js çizim haritayı gösterir. */
 'use strict';
-window.SoyGercek = (kutu, haber) => {
+window.SoyGercek = (kutu, haber, ayar) => { // ayar(): { hafif, oran (çizim sıklığı), parca (bellekte tutulan parça) }
   const ADRES = 'https://tiles.openfreemap.org';
   let H = null, kurulum = null, yuklendi = false, parca = false, bozuk = false, hataSay = 0, adlar = [], son = '';
   const ad = ['coalesce', ['get', 'name:tr'], ['get', 'name']];
@@ -34,9 +34,10 @@ window.SoyGercek = (kutu, haber) => {
     cizgi('demiryolu', 'transportation', '#5b4a66', z(9, 0.6, 14, 1.6, 18, 4), sinif('rail', 'transit'), { 'line-dasharray': [4, 2] }, 9);
     cizgi('il-siniri', 'boundary', '#b4552c', z(5, 0.7, 10, 1.8), ['all', ['==', ['get', 'admin_level'], 4], ['!=', ['get', 'maritime'], 1]], { 'line-dasharray': [3, 2], 'line-opacity': 0.75 }, 5);
     cizgi('ulke-siniri', 'boundary', '#8c1d3a', z(3, 1.2, 6, 2.4, 12, 4), ['all', ['==', ['get', 'admin_level'], 2], ['!=', ['get', 'maritime'], 1]]);
-    L.push({ id: 'bina', type: 'fill-extrusion', source: K, 'source-layer': 'building', minzoom: 13, filter: ['!=', ['get', 'hide_3d'], true], paint: {
+    if (!ayar().hafif) L.push({ id: 'bina', type: 'fill-extrusion', source: K, 'source-layer': 'building', minzoom: 13, filter: ['!=', ['get', 'hide_3d'], true], paint: {
       'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 5], 0, '#f79a52', 5, '#ee6a43', 9, '#d8404a', 15, '#a93a8c', 27, '#5b55cf', 50, '#2b7ad8'],
       'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 13, 0, 14.2, ['coalesce', ['get', 'render_height'], 5]], 'fill-extrusion-base': ['interpolate', ['linear'], ['zoom'], 13, 0, 14.2, ['coalesce', ['get', 'render_min_height'], 0]], 'fill-extrusion-opacity': 0.95, 'fill-extrusion-vertical-gradient': true } });
+    else alan('bina', 'building', '#ee6a43', null, { 'fill-opacity': 0.85 }); // hafif çizim: binalar düz
     const yazi = (id, katman, sart, boy, font, renk, enAz, ek = {}, enCok = 24) => L.push({ id, type: 'symbol', source: K, 'source-layer': katman, minzoom: enAz, maxzoom: enCok, filter: sart, layout: { 'text-field': ad, 'text-font': [font], 'text-size': boy, 'text-max-width': 8, ...ek }, paint: { 'text-color': renk, 'text-halo-color': 'rgba(255,250,232,.95)', 'text-halo-width': 1.7 } });
     const yolda = { 'symbol-placement': 'line', 'text-rotation-alignment': 'map' };
     yazi('yazi-sokak', 'transportation_name', sinif('minor', 'service'), 11, 'Noto Sans Regular', '#5a3414', 15.2, yolda);
@@ -62,7 +63,7 @@ window.SoyGercek = (kutu, haber) => {
     kurulum = (async () => {
       const M = await import('./harita/maplibre-gl.js');
       M.setWorkerUrl(new URL('harita/maplibre-gl-worker.js', document.baseURI).href);
-      H = new M.Map({ container: kutu, style: stil(), center: [35.2, 39], zoom: 5, interactive: false, attributionControl: false, renderWorldCopies: false, maxPitch: 60, fadeDuration: 160, pixelRatio: Math.min(2, window.devicePixelRatio || 1), refreshExpiredTiles: false });
+      H = new M.Map({ container: kutu, style: stil(), center: [35.2, 39], zoom: 5, interactive: false, attributionControl: false, renderWorldCopies: false, maxPitch: 60, fadeDuration: 160, pixelRatio: ayar().oran, maxTileCacheSize: ayar().parca, refreshExpiredTiles: false });
       H.on('error', () => { if (++hataSay >= 4 || navigator.onLine === false) boz(); });
       H.on('sourcedata', (e) => { if (e.tile && e.tile.state === 'loaded') { hataSay = 0; if (!parca || (bozuk && yuklendi)) { parca = true; bozuk = false; haber(); } } });
       H.on('webglcontextlost', boz);
