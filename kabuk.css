@@ -609,3 +609,7 @@ dialog.soy-pencere.tam .soy-anahtar, .soy-sahne.dar:has(.soy-kart:not([hidden]):
 .soy-ana[aria-pressed="true"] .soy-av, .soy-ana[aria-pressed="true"] .soy-ana-im { border-color: #f2c14e; box-shadow: 0 0 0 3px #c8322b; }
 .soy-ana[aria-pressed="true"] b { background: #f2c14e; color: #2a2210; }
 .soy-ana:focus-visible { outline: 3px solid #c8322b; outline-offset: -1px; }
+
+/* ---- 0.17.0 · yeni simge: ana ekrandaki giriş düğmesi simgenin kendisidir; eşitleme ışığı simgenin çevresinde yanar */
+.sa-ev .sa-damga { width: 132px; height: 132px; padding: 0; border: 0; border-radius: 21%; background: none; }
+.sa-ev .sa-damga::before { inset: -44px; }
