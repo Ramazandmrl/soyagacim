@@ -1807,7 +1807,8 @@ window.AnahtarSoy = (() => {
   const KONUM = new Map(); // yerlerin haritadaki gerçek konumu (aynı adlı yerleşimden, yalnız bellekte)
   try { ghAcik = localStorage.getItem('soyagacim-gercek-harita') !== '0'; } catch { /* okunamıyor */ }
   const ghZ = (s) => Math.log2(s * 46.6 * 360 / 512), ghS = (z) => 2 ** z * 512 / 360 / 46.6;
-  const ghEgim = (s) => 56 * yum((ghZ(s) - 9.5) / 4.5); // uzakta düz, sokaklara inince eğik bakış
+  const ghEgim = (s) => 52 * yum((ghZ(s) - 9.5) / 4.5); // uzakta düz, sokaklara inince eğik bakış
+  const ghYon = (s) => -45 * yum((ghZ(s) - 9.5) / 4.5); // 0.18.0: sokaklara inince şehre güneydoğu köşesinden, çaprazlama bakılır (izometrik)
   const enYakin = () => (ghVar ? ghS(18.6) : 260);
   const ghYolda = () => ghAcik && !!GH && !GH.hazir() && !GH.bozuk; // yükleniyor
   function ghKur() {
@@ -1989,10 +1990,11 @@ window.AnahtarSoy = (() => {
     if (p >= 1) ghUcus = null;
   }
   /* yerin ekrandaki noktası: eğik bakışta haritadan sorulur; kameranın arkasında kalan uzak yer aynı yönde kenara çekilir */
-  function ghBak(V, ciz) { const [cx, cy] = haritaOrta(); GH.bak((cx - V.x) / V.s / 46.6 + 25.4, 42.6 - (cy - V.y) / V.s / 60, ghZ(V.s), ghEgim(V.s), cx, cy, W, H, !ciz); }
+  function ghBak(V, ciz) { const [cx, cy] = haritaOrta(); GH.bak((cx - V.x) / V.s / 46.6 + 25.4, 42.6 - (cy - V.y) / V.s / 60, ghZ(V.s), ghEgim(V.s), cx, cy, W, H, !ciz, ghYon(V.s)); }
   function ghEkran(n) {
     const [cx, cy] = haritaOrta(), s = HV.s, Cx = (cx - HV.x) / s, Cy = (cy - HV.y) / s, gx = (n.X - Cx) * s, gy = (n.Y - Cy) * s;
-    const f = Math.min(1, gy > 0 ? 1.2 * H / gy : 1, 30 * H / (Math.hypot(gx, gy) + 1));
+    const yon = ghYon(s) * Math.PI / 180, arka = -gx * Math.sin(yon) + gy * Math.cos(yon); // kameraya doğru (bakışın tersi) uzaklık
+    const f = Math.min(1, arka > 0 ? 1.2 * H / arka : 1, 30 * H / (Math.hypot(gx, gy) + 1));
     return GH.nokta((Cx + gx * f / s) / 46.6 + 25.4, 42.6 - (Cy + gy * f / s) / 60);
   }
   /* gerçek haritada işaretler yerinden oynatılmaz: birbirine değenler tek işarette toplanır, sayıları toplanır; yakınlaşınca ayrılır */

@@ -81,11 +81,11 @@ window.SoyGercek = (kutu, haber, ayar) => { // ayar(): { hafif, oran (çizim sı
     boyut() { if (H) { H.resize(); son = ''; } },
     adlar(L) { const y = [...new Set(L)].sort(); if (y.join() !== adlar.join()) { adlar = y; suz(); } },
     /* bakış: (cx, cy) ekranda boş alanın ortasıdır; kart açıkken eğik bakış da oraya göre kurulur */
-    bak(lon, lat, yakinlik, egim, cx, cy, w, h, cizme) {
-      const a = [lon.toFixed(6), lat.toFixed(6), yakinlik.toFixed(4), egim.toFixed(2), cx | 0, cy | 0, w, h].join();
+    bak(lon, lat, yakinlik, egim, cx, cy, w, h, cizme, yon = 0) { // yon: bakış yönü (derece, 0 kuzey; 0.18.0'dan beri sokakta -45, çapraz)
+      const a = [lon.toFixed(6), lat.toFixed(6), yakinlik.toFixed(4), egim.toFixed(2), yon.toFixed(2), cx | 0, cy | 0, w, h].join();
       if (!H || a === son) return;
       son = a;
-      H.jumpTo({ center: [lon, lat], zoom: yakinlik, pitch: egim, bearing: 0, padding: { left: Math.max(0, 2 * cx - w), right: Math.max(0, w - 2 * cx), top: Math.max(0, 2 * cy - h), bottom: Math.max(0, h - 2 * cy) } });
+      H.jumpTo({ center: [lon, lat], zoom: yakinlik, pitch: egim, bearing: yon, padding: { left: Math.max(0, 2 * cx - w), right: Math.max(0, w - 2 * cx), top: Math.max(0, 2 * cy - h), bottom: Math.max(0, h - 2 * cy) } });
       if (!cizme) H.redraw();
     },
     nokta(lon, lat) { const p = H.project([lon, lat]); return [p.x, p.y]; },
