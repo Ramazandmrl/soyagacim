@@ -1583,7 +1583,7 @@ window.AnahtarSoy = (() => {
   const ghYon = (s) => -45 * yum((ghZ(s) - 9.5) / 4.5); // 0.18.0: sokaklara inince şehre güneydoğu köşesinden, çaprazlama bakılır (izometrik)
   const ghSokak = () => ghVar && GH.sokakli(); // sokak haritası gelebilir; yoksa yakınlık uydu görüntüsünün netliğiyle sınırlıdır
   const evimde = () => { const [cx, cy] = haritaOrta(); return Math.hypot((cx - HH2.x) / HH2.s - hx(YERLER[KOK].lon), (cy - HH2.y) / HH2.s - hy(YERLER[KOK].lat)) < 14; }; // Şambayat çevresinin daha ayrıntılı görüntüsü vardır
-  const enYakin = () => (ghVar ? ghS(ghSokak() ? 18.6 : evimde() ? 14.4 : 12) : 260);
+  const enYakin = () => (ghVar ? ghS(ghSokak() ? 18.6 : evimde() ? 14.4 : 11) : 260);
   const ghYolda = () => !!GH && !GH.hazir() && !GH.bozuk; // yükleniyor
   function ghKur() {
     if (!window.SoyHarita3B || !HM) return;
@@ -1757,7 +1757,7 @@ window.AnahtarSoy = (() => {
   function ghUc(b, s, key) {
     const [cx, cy, alan] = haritaOrta(), a = [(cx - HV.x) / HV.s, (cy - HV.y) / HV.s], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const so = Math.min(alan.w, alan.h) / (L * 1.5 + 1e-6);
-    if (!ghSokak()) s = Math.min(s, ghS(11.6));
+    if (!ghSokak()) s = Math.min(s, ghS(10.4));
     ghUcus = { a, b: [...b], sa: HV.s, sb: s, so, key, t0: performance.now(), sure: azHareket.matches ? 1 : sinirla(900 + Math.abs(Math.log(s / HV.s)) * 250 + Math.sqrt(L) * 70, 1000, 4200) };
     kirli = true;
   }
@@ -1906,7 +1906,7 @@ window.AnahtarSoy = (() => {
   const ikili = (a, k, b, t) => { const u = 1 - t; return [u * u * a[0] + 2 * u * t * k[0] + t * t * b[0], u * u * a[1] + 2 * u * t * k[1] + t * t * b[1]]; };
   const egriTepe = (a, b, alttan) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.22; return [(a[0] + b[0]) / 2, alttan ? Math.max(a[1], b[1]) + L : Math.min(a[1], b[1]) - L]; }; // mezara dönüş alttan gider: gidiş yoluyla üst üste binmez
   const haritaOrta = () => { const a = bosAlan(); return [a.ox, a.h / 2, a]; };
-  const yakinOlcek = (alan) => ghVar ? ghS(ghSokak() ? 15.2 : 11.2) : sinirla(Math.min(alan.w / 8.5, alan.h / 6.5), 34, 64); // 0.8.0: varınca yerin evleri görünür
+  const yakinOlcek = (alan) => ghVar ? ghS(ghSokak() ? 15.2 : 10.1) : sinirla(Math.min(alan.w / 8.5, alan.h / 6.5), 34, 64); // 0.8.0: varınca yerin evleri görünür
   function kartKucult() {
     const k = $('soy-kart');
     if (k.hidden || !secili || k.classList.contains('kucuk')) return;
