@@ -43,7 +43,7 @@
   <button type="button" class="sa-damga" id="soy-ac" data-soy-ac aria-label="Ağaca giriş">
     <img src="icons/simge-512.png" alt="">
     <span class="sa-adet" id="soy-ac-adet"></span>
-    <span class="sa-surum">Sürüm 19</span>
+    <span class="sa-surum">Sürüm 20</span>
   </button>
   <h1>Soy Ağacım</h1>
   <p class="sa-soz">Kökün, dalların, hikâyen</p>
@@ -54,7 +54,7 @@
     <button type="button" class="sa-hikaye" id="sa-hikaye" aria-haspopup="dialog"><i aria-hidden="true"></i><span><b>Bayat Hikâyesi</b><small>Bayad’dan Şambayata</small></span></button>
   </div>
   <p class="sa-not" id="sa-not">Kayıtların yalnız bu cihazda durur ve şifreli saklanır; hiçbir sunucuya gönderilmez.</p>
-  <p class="sa-kaynak">Tepeden Şambayat · harita verisi © OpenStreetMap</p>
+  <p class="sa-kaynak">© OpenStreetMap · Copernicus · ESA WorldCover</p>
   <span class="sa-kusak alt" aria-hidden="true"></span>
 </main>
 
@@ -104,7 +104,7 @@
     <div class="soy-taraf" id="soy-taraf" role="group" aria-label="Baba ve anne tarafı"></div>
     <!-- 0.12.0: 3B görünümünün adı, ekranın sol üstünde -->
       <span class="soy-3b" aria-hidden="true">3B</span>
-      <span class="soy-3b-k">Şambayat · © OpenStreetMap</span>
+      <span class="soy-3b-k">Şambayat · © OpenStreetMap · Copernicus</span>
     <canvas id="soy-tuval" aria-hidden="true" hidden></canvas>
     <!-- v43: kişiler dalların ucunda birer düğmedir; ağaç maketi arkada döner -->
     <div class="soy-etiketler" id="soy-etiketler" role="group" aria-label="Ağaçtaki kişiler: sürükleyince ağaç döner, kişiye dokununca kartı açılır" hidden></div>
@@ -116,7 +116,7 @@
       <!-- 0.10.0: yaklaştıkça netleşen adlar; mahallesi bulunanlar mahallesinin üstünde -->
       <div class="soy-evler" id="soy-evler" role="group" aria-label="Burada yaşayanlar: ada dokununca kartı açılır" hidden></div>
       <div class="soy-yerler" id="soy-yerler" role="group" aria-label="Haritadaki yerler: yere dokununca orada yaşayanlar açılır"></div>
-      <p class="soy-hr-kaynak" id="soy-hr-kaynak"><a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a> Veri: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a></p>
+      <p class="soy-hr-kaynak" id="soy-hr-kaynak"><span class="uydu-k">Uydu: Copernicus Sentinel-2 · ESA WorldCover</span><span class="sokak-k"><a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a> Veri: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a></span></p>
     </div>
     <svg class="soy-bag yok" id="soy-bag" aria-hidden="true"><path class="sis"/><path class="oz"/></svg>
     <p class="soy-ipucu" id="soy-ipucu"></p>
@@ -373,6 +373,7 @@
      "Dinle" durağı cihazın yerel Türkçe sesiyle okur ve kendiliğinden sonraki durağa geçer. -->
 <dialog id="dlg-soy-hikaye" class="soy-hk-tam" aria-labelledby="soy-hk-baslik">
   <div class="soy-hk-resim" id="soy-hk-resim">
+    <div class="soy-hk-uydu" id="soy-hk-uydu" aria-hidden="true" hidden></div>
     <canvas id="soy-hk-tuval" aria-hidden="true"></canvas>
     <span class="soy-hk-ates" id="soy-hk-ates" hidden></span>
   </div>
@@ -451,6 +452,7 @@
 <script defer src="yerlesim.js"></script>
 <script defer src="sahne.js"></script>
 <script defer src="gercek.js"></script>
+  <script defer src="harita3b.js"></script>
 <script defer src="koy.js"></script>
 <script defer src="soy.js"></script>
 <script defer src="kabuk.js"></script>

@@ -9,35 +9,35 @@ window.SoyGercek = (kutu, haber, ayar) => { // ayar(): { hafif, oran (çizim sı
   const ad = ['coalesce', ['get', 'name:tr'], ['get', 'name']];
   const z = (...d) => ['interpolate', ['exponential', 1.4], ['zoom'], ...d];
   const sinif = (...s) => ['match', ['get', 'class'], s, true, false];
-  /* canlı renkler: kır sarısı, yeşil orman, mavi su, kiremit çatılar */
+  /* 0.20.0 · doğal renkler: altındaki uydu görüntüsüyle uyumlu toprak, orman ve su */
   function stil() {
     const K = 'openmaptiles', L = [];
     const alan = (id, kat, renk, sart, ek) => L.push({ id, type: 'fill', source: K, 'source-layer': kat, ...(sart ? { filter: sart } : {}), paint: { 'fill-color': renk, ...ek } });
     const cizgi = (id, kat, renk, en, sart, ek = {}, enAz = 0) => L.push({ id, type: 'line', source: K, 'source-layer': kat, minzoom: enAz, ...(sart ? { filter: sart } : {}), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': renk, 'line-width': en, ...ek } });
-    L.push({ id: 'zemin', type: 'background', paint: { 'background-color': '#f6dc8c' } });
+    L.push({ id: 'zemin', type: 'background', paint: { 'background-color': '#d9cdb4' } });
     L.push({ id: 'kabartma', type: 'raster', source: 'kabartma', maxzoom: 8, paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 5.5, 0.85, 8, 0], 'raster-saturation': 0.55, 'raster-contrast': 0.12 } });
-    alan('orman', 'landcover', '#57b04c', sinif('wood'), { 'fill-opacity': 0.72 });
-    alan('cayir', 'landcover', '#a5d45c', sinif('grass', 'wetland'), { 'fill-opacity': 0.75 });
-    alan('tarla', 'landcover', '#ecd067', sinif('farmland'), { 'fill-opacity': 0.5 });
-    alan('mahalle', 'landuse', '#ffe7b3', sinif('residential', 'suburb', 'neighbourhood'), { 'fill-opacity': 0.8 });
-    alan('okul', 'landuse', '#ffd08a', sinif('school', 'university', 'college', 'kindergarten', 'hospital'), { 'fill-opacity': 0.8 });
-    alan('mezarlik', 'landuse', '#9cc68a', sinif('cemetery'));
-    alan('saha', 'landuse', '#5cbf6a', sinif('pitch', 'stadium', 'playground'));
-    alan('park', 'park', '#7ccb57', null, { 'fill-opacity': 0.45 });
-    alan('su', 'water', '#3f97ea', ['!=', ['get', 'brunnel'], 'tunnel']);
-    cizgi('akarsu', 'waterway', '#2f7fe0', z(8, 0.6, 14, 2.6, 18, 9), ['!=', ['get', 'brunnel'], 'tunnel'], {}, 7);
-    const yollar = [['patika', ['path'], '#c98a3e', [14, 0.7, 18, 3], 14], ['ara', ['service', 'track'], '#fffaf0', [13, 0.6, 16, 3, 18, 8], 13], ['sokak', ['minor'], '#ffffff', [12, 0.6, 15, 3.4, 18, 17], 12],
-      ['cadde', ['secondary', 'tertiary'], '#ffc531', [9, 0.7, 14, 4, 18, 21], 8], ['anayol', ['primary', 'trunk'], '#f5892a', [6, 0.7, 10, 2, 14, 5, 18, 25], 6], ['otoyol', ['motorway'], '#e2452f', [5, 0.8, 10, 2.6, 14, 6.5, 18, 28], 5]];
+    alan('orman', 'landcover', '#6f8a5c', sinif('wood'), { 'fill-opacity': 0.72 });
+    alan('cayir', 'landcover', '#a9b585', sinif('grass', 'wetland'), { 'fill-opacity': 0.75 });
+    alan('tarla', 'landcover', '#cdbd92', sinif('farmland'), { 'fill-opacity': 0.5 });
+    alan('mahalle', 'landuse', '#e2d8c6', sinif('residential', 'suburb', 'neighbourhood'), { 'fill-opacity': 0.8 });
+    alan('okul', 'landuse', '#ddcdb0', sinif('school', 'university', 'college', 'kindergarten', 'hospital'), { 'fill-opacity': 0.8 });
+    alan('mezarlik', 'landuse', '#93a583', sinif('cemetery'));
+    alan('saha', 'landuse', '#7f9f73', sinif('pitch', 'stadium', 'playground'));
+    alan('park', 'park', '#8fa877', null, { 'fill-opacity': 0.45 });
+    alan('su', 'water', '#2c5f80', ['!=', ['get', 'brunnel'], 'tunnel']);
+    cizgi('akarsu', 'waterway', '#3c7091', z(8, 0.6, 14, 2.6, 18, 9), ['!=', ['get', 'brunnel'], 'tunnel'], {}, 7);
+    const yollar = [['patika', ['path'], '#a08a68', [14, 0.7, 18, 3], 14], ['ara', ['service', 'track'], '#f1ece2', [13, 0.6, 16, 3, 18, 8], 13], ['sokak', ['minor'], '#ffffff', [12, 0.6, 15, 3.4, 18, 17], 12],
+      ['cadde', ['secondary', 'tertiary'], '#f3e2ae', [9, 0.7, 14, 4, 18, 21], 8], ['anayol', ['primary', 'trunk'], '#e6b876', [6, 0.7, 10, 2, 14, 5, 18, 25], 6], ['otoyol', ['motorway'], '#d08a5c', [5, 0.8, 10, 2.6, 14, 6.5, 18, 28], 5]];
     const kat = (d, k, e) => d.map((v, i) => (i % 2 ? v * k + e : v));
-    for (const [id, s, , en, enAz] of yollar) if (id !== 'patika') cizgi('kenar-' + id, 'transportation', '#a8622a', z(...kat(en, 1.12, 1.1)), sinif(...s), { 'line-opacity': 0.75 }, Math.max(enAz, 9));
+    for (const [id, s, , en, enAz] of yollar) if (id !== 'patika') cizgi('kenar-' + id, 'transportation', '#9a8a72', z(...kat(en, 1.12, 1.1)), sinif(...s), { 'line-opacity': 0.75 }, Math.max(enAz, 9));
     for (const [id, s, renk, en, enAz] of yollar) cizgi('yol-' + id, 'transportation', renk, z(...en), sinif(...s), id === 'patika' ? { 'line-dasharray': [2, 1.6] } : {}, enAz);
     cizgi('demiryolu', 'transportation', '#5b4a66', z(9, 0.6, 14, 1.6, 18, 4), sinif('rail', 'transit'), { 'line-dasharray': [4, 2] }, 9);
-    cizgi('il-siniri', 'boundary', '#b4552c', z(5, 0.7, 10, 1.8), ['all', ['==', ['get', 'admin_level'], 4], ['!=', ['get', 'maritime'], 1]], { 'line-dasharray': [3, 2], 'line-opacity': 0.75 }, 5);
+    cizgi('il-siniri', 'boundary', '#8a7560', z(5, 0.7, 10, 1.8), ['all', ['==', ['get', 'admin_level'], 4], ['!=', ['get', 'maritime'], 1]], { 'line-dasharray': [3, 2], 'line-opacity': 0.75 }, 5);
     cizgi('ulke-siniri', 'boundary', '#8c1d3a', z(3, 1.2, 6, 2.4, 12, 4), ['all', ['==', ['get', 'admin_level'], 2], ['!=', ['get', 'maritime'], 1]]);
     if (!ayar().hafif) L.push({ id: 'bina', type: 'fill-extrusion', source: K, 'source-layer': 'building', minzoom: 13, filter: ['!=', ['get', 'hide_3d'], true], paint: {
-      'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 5], 0, '#f79a52', 5, '#ee6a43', 9, '#d8404a', 15, '#a93a8c', 27, '#5b55cf', 50, '#2b7ad8'],
+      'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 5], 0, '#d8c8b0', 5, '#ddd0bc', 9, '#d6cabb', 15, '#ccc4ba', 27, '#bcbab8', 50, '#a9b0b8'],
       'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 13, 0, 14.2, ['coalesce', ['get', 'render_height'], 5]], 'fill-extrusion-base': ['interpolate', ['linear'], ['zoom'], 13, 0, 14.2, ['coalesce', ['get', 'render_min_height'], 0]], 'fill-extrusion-opacity': 0.95, 'fill-extrusion-vertical-gradient': true } });
-    else alan('bina', 'building', '#ee6a43', null, { 'fill-opacity': 0.85 }); // hafif çizim: binalar düz
+    else alan('bina', 'building', '#cbbba4', null, { 'fill-opacity': 0.85 }); // hafif çizim: binalar düz
     const yazi = (id, katman, sart, boy, font, renk, enAz, ek = {}, enCok = 24) => L.push({ id, type: 'symbol', source: K, 'source-layer': katman, minzoom: enAz, maxzoom: enCok, filter: sart, layout: { 'text-field': ad, 'text-font': [font], 'text-size': boy, 'text-max-width': 8, ...ek }, paint: { 'text-color': renk, 'text-halo-color': 'rgba(255,250,232,.95)', 'text-halo-width': 1.7 } });
     const yolda = { 'symbol-placement': 'line', 'text-rotation-alignment': 'map' };
     yazi('yazi-sokak', 'transportation_name', sinif('minor', 'service'), 11, 'Noto Sans Regular', '#5a3414', 15.2, yolda);

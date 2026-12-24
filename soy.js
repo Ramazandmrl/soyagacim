@@ -18,102 +18,8 @@ window.AnahtarSoy = (() => {
   const str = (x) => (typeof x === 'string' ? x.trim().slice(0, 120) : '');
   let api = null;
 
-  // ---------------------------------------------------------------- zemin: Şambayat çevresi
-  const IZGARA = 27, HUCRE = 34, ABARTI = 3; // 27 × 27 nokta; bir hücre ≈ 770 m
-  /* kuzeyden güneye satır satır, batıdan doğuya metre; ortadaki nokta Şambayat (37,68441° K · 38,04676° D) */
-  const YUKSEKLIK = '776,772,725,675,637,624,668,723,712,744,677,724,668,694,766,666,588,668,718,805,820,810,785,754,750,724,747,698,662,623,568,565,610,675,655,683,716,618,702,651,747,744,636,579,657,731,807,792,786,767,748,725,731,728,582,590,669,707,582,559,646,613,584,642,590,618,614,629,646,645,574,659,787,793,784,758,759,737,721,724,701,927,935,840,858,770,739,561,571,546,565,668,632,602,724,717,576,597,740,788,773,763,758,746,737,726,684,683,909,877,871,932,1028,1024,970,922,674,541,579,640,602,697,697,555,697,784,769,757,749,750,732,735,724,684,668,870,889,937,820,873,913,886,929,858,704,535,572,606,666,574,582,624,766,751,736,736,734,745,699,706,684,659,727,753,784,889,777,785,799,818,838,754,679,558,585,598,539,708,722,742,706,723,743,703,711,696,687,672,650,700,782,697,766,807,751,777,831,808,851,766,526,565,534,671,667,680,730,699,709,716,693,693,684,668,667,653,641,660,668,666,754,777,735,765,816,824,892,643,521,530,619,585,568,600,568,694,697,690,675,683,659,668,661,620,598,612,658,660,802,781,733,784,804,814,818,597,520,510,553,560,556,582,706,687,674,669,676,668,662,657,649,646,589,601,601,652,719,715,709,723,754,772,779,628,549,530,499,500,592,703,692,661,664,666,664,649,647,699,777,722,593,588,618,636,686,761,688,734,686,697,700,692,602,597,522,581,640,669,669,652,656,655,647,647,777,731,654,620,611,586,583,648,744,710,677,668,658,660,671,659,563,493,527,598,638,660,647,647,647,642,612,788,697,665,666,622,554,560,573,752,705,721,686,652,654,645,642,553,487,521,590,621,656,656,647,647,647,638,837,795,738,773,781,614,583,536,602,605,704,670,678,631,596,617,593,538,481,554,652,640,644,637,628,662,671,792,860,812,778,765,743,748,709,528,567,646,664,666,672,634,581,558,590,511,547,655,645,625,642,619,652,666,844,805,773,756,742,730,738,731,575,519,538,639,610,653,664,633,567,512,521,480,628,649,634,630,633,608,626,807,767,727,721,708,711,704,719,729,637,609,527,622,584,623,644,628,607,509,510,623,638,631,623,607,618,577,734,725,708,691,687,688,678,702,712,680,626,584,522,545,545,618,625,586,530,470,515,607,608,623,622,592,602,712,688,705,695,690,682,657,679,685,717,646,649,598,616,514,607,585,610,493,464,512,589,597,620,614,607,599,692,668,670,674,644,666,651,652,685,686,699,689,653,680,573,539,594,605,531,470,506,553,601,615,599,611,610,663,646,654,648,622,664,643,636,660,651,678,668,666,634,564,476,522,573,527,462,484,557,594,603,602,611,601,636,607,594,587,605,589,625,629,633,665,661,687,653,650,606,542,469,506,515,456,486,540,587,597,606,598,583,684,682,686,686,637,658,568,561,598,606,670,666,674,632,638,581,524,470,495,454,471,527,590,601,605,568,578,724,667,643,649,652,657,649,676,716,569,570,565,615,637,621,616,593,556,474,452,471,506,564,594,597,586,538,656,629,624,633,636,638,659,705,655,634,609,551,613,622,612,615,606,581,521,445,471,521,562,590,585,587,512,617,614,615,622,627,626,641,641,630,627,623,531,583,600,615,591,600,571,500,437,467,542,532,583,593,561,551'.split(',').map(Number);
-  const METRE = (HUCRE / 770) * ABARTI; // bir metrenin sahnedeki karşılığı
-  const ORTA_Y = YUKSEKLIK[(IZGARA * IZGARA - 1) / 2] || 650;
-  const YARI = (IZGARA - 1) / 2;
-  /* ızgara noktaları arasında yumuşak (Catmull-Rom) yükseklik, metre: arazi köşeli değil, kıvrımlı görünür */
-  const cr = (a, b, e, d, t) => b + 0.5 * t * (e - a + t * (2 * a - 5 * b + 4 * e - d + t * (3 * (b - e) + d - a)));
-  const ham = (s, k) => YUKSEKLIK[sinirla(s, 0, IZGARA - 1) * IZGARA + sinirla(k, 0, IZGARA - 1)];
-  function metre(gs, gk) {
-    const s0 = Math.floor(gs), k0 = Math.floor(gk), v = gs - s0, u = gk - k0;
-    const satir = (s) => cr(ham(s, k0 - 1), ham(s, k0), ham(s, k0 + 1), ham(s, k0 + 2), u);
-    return cr(satir(s0 - 1), satir(s0), satir(s0 + 1), satir(s0 + 2), v);
-  }
-  /* ---- arazi dokusu: yükseklik rengi, tarlalar, kayalık yamaçlar ve kuzeybatıdan vuran güneşle gölgelendirme.
-     Bir kez üretilir; her karede bu doku, yükseklik ağının üzerine giydirilir. */
-  const DOKU = 448, AG = 52; // doku 448 × 448 nokta; ağ 52 × 52 kare
-  let ZEMIN = null; // { doku: Uint32Array (ABGR), y: ağ köşelerinin sahne yüksekliği }
-  const sm = (a, b, x) => { const t = sinirla((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const kar = (x, y) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-  function gurultu(x, y) {
-    const x0 = Math.floor(x), y0 = Math.floor(y), u = x - x0, v = y - y0, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
-    return (kar(x0, y0) * (1 - a) + kar(x0 + 1, y0) * a) * (1 - b) + (kar(x0, y0 + 1) * (1 - a) + kar(x0 + 1, y0 + 1) * a) * b;
-  }
-  /* yüksekliğe göre renk: sulak vadi → ekili ova → bozkır → kayalık */
-  const PALET = [[440, [66, 110, 62]], [540, [96, 134, 72]], [640, [144, 154, 88]], [740, [184, 168, 110]], [860, [166, 140, 102]], [1040, [142, 130, 120]]];
-  const TARLA = [[92, 140, 66], [200, 184, 108], [152, 118, 82], [122, 158, 82]]; // yeşil ekin, anız, sürülmüş toprak, çayır
-  /* 0.12.0 · ağacın altındaki gerçek Şambayat, ufka kadar uzanan ovada: KOY_R köyün yarıçapı, OVA arazinin büyütmesi */
-  const KOY_R = 397.8, OVA = 4.2;
-  const koyCizgi = (x, z) => (metre(YARI + z * 0.0021, YARI + x * 0.0021) - ORTA_Y) * 0.62; // köyün kendi eğimi (1 birim ≈ 1,5 m)
-  function zeminYuk(x, z) {
-    const r = Math.hypot(x, z), w = sm(KOY_R * 0.92, KOY_R * 1.9, r), g = HUCRE * OVA;
-    const u = (metre(sinirla(YARI + z / g, 0, IZGARA - 1), sinirla(YARI + x / g, 0, IZGARA - 1)) - ORTA_Y) * METRE;
-    return koyCizgi(x, z) * (1 - w) + w * (u * 1.5 + 60 * sm(700, 1500, r));
-  }
-  function zeminHazirla() {
-    if (ZEMIN) return;
-    damgaHazirla();
-    const T = DOKU, N = T + 2, yuks = new Float32Array(N * N);
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) yuks[j * N + i] = metre((j - 1) / (T - 1) * (IZGARA - 1), (i - 1) / (T - 1) * (IZGARA - 1));
-    /* Bayat damgası toprağa kakılmış bir mühür gibi dokuya işlenir */
-    const mk = document.createElement('canvas'); mk.width = mk.height = T;
-    const mc = mk.getContext('2d'), tx = (x) => (x / HUCRE + YARI) / (IZGARA - 1) * (T - 1), tz = (z) => (YARI - z / HUCRE) / (IZGARA - 1) * (T - 1);
-    mc.fillStyle = '#fff';
-    if (!window.SoyKoy) for (const parca of DAMGA) { mc.beginPath(); parca.forEach(([x, z], i) => (i ? mc.lineTo(tx(x), tz(z)) : mc.moveTo(tx(x), tz(z)))); mc.closePath(); mc.fill(); }
-    const maske = mc.getImageData(0, 0, T, T).data, mas = (i, j) => (i < 0 || j < 0 || i >= T || j >= T ? 0 : maske[(j * T + i) * 4 + 3] / 255);
-    const doku = new Uint32Array(T * T), hucreM = (IZGARA - 1) * 770 / (T - 1); // bir doku noktası kaç metre
-    const yuksel = 0.62, Lx = -Math.cos(yuksel) * 0.7071, Ly = -Math.cos(yuksel) * 0.7071, Lz = Math.sin(yuksel); // güneş kuzeybatıda
-    const ca = Math.cos(0.38), sa = Math.sin(0.38), kabart = ABARTI * 1.7;
-    for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
-      const o = (j + 1) * N + i + 1, m = yuks[o];
-      const gx = (yuks[o + 1] - yuks[o - 1]) / (2 * hucreM), gy = (yuks[o + N] - yuks[o - N]) / (2 * hucreM), egim = Math.hypot(gx, gy);
-      let p = PALET.length - 1;
-      for (let q = 1; q < PALET.length; q++) if (m <= PALET[q][0]) { p = q; break; }
-      const t = sinirla((m - PALET[p - 1][0]) / (PALET[p][0] - PALET[p - 1][0]), 0, 1), A = PALET[p - 1][1], B = PALET[p][1];
-      let r = A[0] + (B[0] - A[0]) * t, g = A[1] + (B[1] - A[1]) * t, b = A[2] + (B[2] - A[2]) * t;
-      /* düz ve alçak yerlerde tarla dokusu */
-      const tarla = (1 - sm(0.04, 0.085, egim)) * (1 - sm(690, 780, m));
-      if (tarla > 0.02) {
-        const u = i / T * 74, v = j / T * 74, fu = u * ca - v * sa + gurultu(u * 0.33, v * 0.33) * 1.7, fv = u * sa + v * ca + gurultu(v * 0.33 + 9, u * 0.33) * 1.7;
-        const h = kar(Math.floor(fu), Math.floor(fv)), tur = TARLA[h < 0.34 ? 0 : h < 0.6 ? 1 : h < 0.8 ? 2 : 3], k = tarla * 0.4;
-        r += (tur[0] - r) * k; g += (tur[1] - g) * k; b += (tur[2] - b) * k;
-      }
-      const kaya = sm(0.12, 0.3, egim) * 0.72; // dik yamaç: çıplak kaya
-      r += (128 - r) * kaya; g += (116 - g) * kaya; b += (106 - b) * kaya;
-      const d = mas(i, j), d1 = mas(i - 2, j - 2), d2 = mas(i + 2, j + 2);
-      if (d > 0 || d1 > 0 || d2 > 0) { const kab = 1 + (d2 - d1) * 0.3; r += (218 - r) * d * 0.62; g += (174 - g) * d * 0.62; b += (84 - b) * d * 0.62; r *= kab; g *= kab; b *= kab; }
-      const nx = -gx * kabart, ny = -gy * kabart, isik = sinirla((nx * Lx + ny * Ly + Lz) / Math.hypot(nx, ny, 1) / Lz, 0.38, 1.5);
-      const ton = (0.3 + 0.7 * isik) * (0.9 + (gurultu(i * 0.11, j * 0.11) * 0.5 + gurultu(i * 0.37 + 40, j * 0.37) * 0.3 + kar(i, j) * 0.2) * 0.2);
-      const uzak = Math.hypot(i - T / 2, j - T / 2) / (T / 2) + (gurultu(i * 0.05, j * 0.05) - 0.5) * 0.05; // harita yuvarlak bir tepsi gibi durur, kenarı pusa karışır
-      const alfa = Math.round(255 * (1 - sm(0.85, 0.99, uzak)));
-      doku[j * T + i] = ((alfa << 24) | (sinirla(b * ton, 0, 255) << 16) | (sinirla(g * ton, 0, 255) << 8) | sinirla(r * ton, 0, 255)) >>> 0;
-    }
-    const y = new Float32Array((AG + 1) * (AG + 1));
-    for (let s = 0; s <= AG; s++) for (let k = 0; k <= AG; k++) y[s * (AG + 1) + k] = zeminYuk((k / AG - 0.5) * (IZGARA - 1) * HUCRE * OVA, (s / AG - 0.5) * (IZGARA - 1) * HUCRE * OVA);
-    ZEMIN = { doku, y };
-  }
-
-  // ---------------------------------------------------------------- Bayat damgası (zemindeki mühür)
-  const DAMGA_D = 'M0 0C-26 0-48-10-60-28C-66-38-74-46-86-46C-94-46-102-44-108-50C-112-70-102-94-80-98C-66-101-54-98-46-90C-48-122-28-150-1-150C26-150 46-122 44-90C52-98 64-101 78-98C102-94 114-72 110-50C104-44 96-46 88-46C76-46 68-38 62-28C48-10 26 0 0 0Z';
-  let DAMGA = null;
-  function damgaHazirla() {
-    if (DAMGA) return;
-    const s = DAMGA_D.match(/-?\d+(?:\.\d+)?/g).map(Number);
-    let x0 = s[0], y0 = s[1];
-    const bas = [[x0, y0]];
-    for (let i = 2; i + 5 < s.length; i += 6) {
-      const [x1, y1, x2, y2, x3, y3] = s.slice(i, i + 6);
-      for (let t = 1; t <= 5; t++) { const u = t / 5, v = 1 - u; bas.push([v * v * v * x0 + 3 * v * v * u * x1 + 3 * v * u * u * x2 + u * u * u * x3, v * v * v * y0 + 3 * v * v * u * y1 + 3 * v * u * u * y2 + u * u * u * y3]); }
-      x0 = x3; y0 = y3;
-    }
-    const sap = [[-9, -4], [9, -4], [9, 60], [9, 126], [-9, 126], [-9, 60]];
-    const D = 1.3; // damga ≈ 330 × 400 birim; baş kuzeye bakar
-    DAMGA = [bas, sap].map((p) => p.map(([x, y]) => [x * D, -(y + 12) * D]));
-  }
+  const KOY_R = 397.8; // 3B görünümde ağacın altındaki gerçek Şambayat'ın yarıçapı (arazisi ve evleri: agac3b.js)
 
   // ---------------------------------------------------------------- kişiler
   let K = new Map();
@@ -367,15 +273,9 @@ window.AnahtarSoy = (() => {
      dalla (evlilik bağı) birleşir. Kişiye dokununca düzen değişmez; yalnızca bakış ona kayar. */
   const SY = 172, TH = 215, RXMIN = 108, YAY = 150, TAU = Math.PI * 2;
   let A = null;       // { G, grup, agaclar, kopru, kusak, enAz, kusakSayisi, E, ust }
-  let KZ = 1, HK = 1; // haritanın yatay ve düşey büyütmesi: koru büyüdükçe harita da genişler
-  /* arazi ağının (ekrandaki üçgenlerin) tam üstündeki yükseklik */
-  function agY(x, z) {
-    if (!ZEMIN) return 0;
-    const hb = HUCRE * KZ * OVA, u = sinirla((x / hb + YARI) / (IZGARA - 1), 0, 1) * AG, v = sinirla((z / hb + YARI) / (IZGARA - 1), 0, 1) * AG;
-    const k0 = Math.min(AG - 1, Math.floor(u)), s0 = Math.min(AG - 1, Math.floor(v)), fu = u - k0, fv = v - s0, N = AG + 1, y = ZEMIN.y;
-    const a = y[s0 * N + k0], b = y[s0 * N + k0 + 1], c2 = y[(s0 + 1) * N + k0], d = y[(s0 + 1) * N + k0 + 1];
-    return (fu + fv <= 1 ? a + (b - a) * fu + (c2 - a) * fv : d + (c2 - d) * (1 - fu) + (b - d) * (1 - fv)) * HK;
-  }
+  let KZ = 1; // köyün büyütmesi: koru büyüdükçe köy de genişler
+  /* gerçek arazinin o noktadaki yüksekliği (3B yüklenene kadar 0) */
+  const agY = (x, z) => (S3 ? S3.yuk(x, z, KZ) : 0);
   function gruplar(S, odak) {
     const var_ = (id) => !!id && K.has(id) && (!S || S.has(id)), al = (id) => (var_(id) ? K.get(id) : undefined);
     const hepsi = [...K.values()].filter((k) => var_(k.id)).sort(yasSirasi);
@@ -500,7 +400,7 @@ window.AnahtarSoy = (() => {
   /* 0.15.0 · Ata: bana (ya da anahtar kişiye) kan bağı olanlar · Diğer: evlilikle gelenler ve onların ailesi */
   const atadan = (k) => !!A && A.kan.has(k.id);
   function kur() {
-    A = null; KZ = 1; HK = 1; RENK = new Map(); SOY = new Map();
+    A = null; KZ = 1; RENK = new Map(); SOY = new Map();
     TARAF = bakis && K.has(bakis) ? tarafKur(K.get(bakis)) : null;
     const o = gruplar(TARAF ? TARAF.uye : null, ben());
     if (!o) return;
@@ -554,7 +454,7 @@ window.AnahtarSoy = (() => {
     let E = 0;
     for (const g of G) { const t = agaclar[g.agac], [lx, lz] = yerel(g); E = Math.max(E, Math.hypot(t.x + lx, t.z + lz)); }
     E = Math.max(150, E + 70);
-    KZ = Math.max(1, (E + 110) / 398); HK = Math.sqrt(KZ);
+    KZ = Math.max(1, (E + 110) / 398);
     for (const t of agaclar) t.y = agY(t.x, t.z);
     let ust = 0;
     for (const g of G) { const t = agaclar[g.agac], [lx, lz] = yerel(g); g.pos = [t.x + lx, t.y + TH + g.d * SY, t.z + lz]; ust = Math.max(ust, g.pos[1]); }
@@ -615,24 +515,8 @@ window.AnahtarSoy = (() => {
   const KUSAK_R = ['#c8553d', '#d4912a', '#4f9a3c', '#2a8a92', '#4b62b0', '#8a4f9e'].map(rk);
   const koyu = () => document.documentElement.dataset.tema === 'koyu';
   const tohum = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 100000) / 100000; }; };
-  let KATI = [], SAYDAM = [];
-  /* ic: cismin içindeki bir nokta; yüzeyin dışa baktığı yön ona göre bulunur (düz gölgeleme) */
-  function ucgen(a, b, c, r, ic) {
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    const n = Math.hypot(nx, ny, nz) || 1;
-    nx /= n; ny /= n; nz /= n;
-    if (ic && nx * (a[0] - ic[0]) + ny * (a[1] - ic[1]) + nz * (a[2] - ic[2]) < 0) { nx = -nx; ny = -ny; nz = -nz; }
-    KATI.push(a[0], a[1], a[2], nx, ny, nz, r[0], r[1], r[2], b[0], b[1], b[2], nx, ny, nz, r[0], r[1], r[2], c[0], c[1], c[2], nx, ny, nz, r[0], r[1], r[2]);
-  }
-  const dortgen = (a, b, c, d, r, ic) => { ucgen(a, b, c, r, ic); ucgen(a, c, d, r, ic); };
+  let SAYDAM = [];
   const sUcgen = (a, b, c, ra, rb, rc) => { SAYDAM.push(a[0], a[1], a[2], ra[0], ra[1], ra[2], ra[3], b[0], b[1], b[2], rb[0], rb[1], rb[2], rb[3], c[0], c[1], c[2], rc[0], rc[1], rc[2], rc[3]); };
-  function koni(m, y0, y1, r0, r1, n, renk) {
-    for (let j = 0; j < n; j++) {
-      const a0 = j / n * TAU, a1 = (j + 1) / n * TAU, s0 = Math.sin(a0), c0 = Math.cos(a0), s1 = Math.sin(a1), c1 = Math.cos(a1);
-      dortgen([m[0] + s0 * r0, y0, m[2] + c0 * r0], [m[0] + s1 * r0, y0, m[2] + c1 * r0], [m[0] + s1 * r1, y1, m[2] + c1 * r1], [m[0] + s0 * r1, y1, m[2] + c0 * r1], renk, [m[0], (y0 + y1) / 2, m[2]]);
-    }
-  }
   /* v48: yaprak çizen yardımcılar kaldırıldı (ağaç yapraksız) */
   /* zemine serilen halka (kuşak çizgisi) ve yumuşak gölge */
   function halka(cx, cz, r, w, renk, alfa) {
@@ -676,8 +560,10 @@ window.AnahtarSoy = (() => {
     s3Yuk = (async () => {
       if (!window.THREE) await betik('three/three.min.js');
       if (!window.SoyAgac3B) await betik('agac3b.js');
-      S3 = window.SoyAgac3B(tuval, { hafif: HAFIF, haber: () => { kirli = true; } });
-      koyOlcu = ''; s3Yok = false;
+      if (!window.SoySambayat) await betik('yer/sambayat.js').catch(() => null);
+      S3 = await window.SoyAgac3B(tuval, { hafif: HAFIF, haber: () => { kirli = true; } });
+      s3Yok = false;
+      if (K.size) kur(); // ağaç artık gerçek arazinin yüksekliğine oturur
     })().catch(() => { S3 = null; s3Yok = true; }).then(() => { // yüklenemedi ya da WebGL yok: ağaç liste olarak gösterilir, 3B yeniden açılınca bir daha denenir
       s3Yuk = null; maketEski = true;
       if (gorunus !== 'maket' || !$('dlg-soy').open) return;
@@ -687,41 +573,13 @@ window.AnahtarSoy = (() => {
     });
   }
   let yaricapTaban = 398;
-  let koyOlcu = '';
-  /* evler: duvar ve kiremit çatı; bahçe ve tarla kenarlarında ağaçlar. Yalnız ölçek değişince yeniden kurulur. */
-  const DUVARLAR = ['#fbf3df', '#f3dcae', '#ffffff', '#e9c08a', '#d9e6ea', '#f6cdb4'].map(rk), CATILAR = ['#e2472e', '#cf3a26', '#ee6a35', '#b93322', '#e0562f'].map(rk), AGACLAR = ['#2f8f3a', '#4aa63f', '#237a45', '#6fb13c'].map(rk);
-  function koyKur() {
-    if (!window.SoyKoy || koyOlcu === KZ) return;
-    koyOlcu = KZ;
-    const eski = KATI, o = KOY_R * KZ / 500;
-    KATI = [];
-    window.SoyKoy.ev.split(';').forEach((t, i) => {
-      const [px, py, en, boy, aci] = t.split(',').map(Number), x = (px - 500) * o, z = (py - 500) * o, a = aci * Math.PI / 180, uzun = en >= boy;
-      const L = Math.max(en, boy) * o / 2, B = Math.min(en, boy) * o / 2, c = uzun ? Math.cos(a) : -Math.sin(a), s = uzun ? Math.sin(a) : Math.cos(a);
-      const n = (u, v, y) => [x + u * c - v * s, y, z + u * s + v * c], y0 = agY(x, z) - 3 * o, h = (6.5 + kar(i, 3) * 4) * o, ust = agY(x, z) + h, tepe = ust + Math.min(6.5 * o, B * 0.9), ic = [x, ust - h / 2, z];
-      const dv = DUVARLAR[Math.floor(kar(i, 1) * DUVARLAR.length)], ct = CATILAR[Math.floor(kar(i, 2) * CATILAR.length)], k = [[-L, -B], [L, -B], [L, B], [-L, B]];
-      for (let j = 0; j < 4; j++) { const p = k[j], q = k[(j + 1) % 4]; dortgen(n(p[0], p[1], y0), n(q[0], q[1], y0), n(q[0], q[1], ust), n(p[0], p[1], ust), dv, ic); }
-      const sL = L + 1.2 * o, sB = B + 1.2 * o, sa2 = ust - 0.6 * o;
-      dortgen(n(-sL, -sB, sa2), n(sL, -sB, sa2), n(sL, 0, tepe), n(-sL, 0, tepe), ct, ic); dortgen(n(-sL, sB, sa2), n(sL, sB, sa2), n(sL, 0, tepe), n(-sL, 0, tepe), ct, ic);
-      ucgen(n(-L, -B, ust), n(-L, B, ust), n(-L, 0, tepe), dv, ic); ucgen(n(L, -B, ust), n(L, B, ust), n(L, 0, tepe), dv, ic);
-    });
-    window.SoyKoy.agac.split(';').forEach((t, i) => {
-      const [px, py] = t.split(',').map(Number), x = (px - 500) * o, z = (py - 500) * o, b = (0.8 + kar(i, 5) * 0.6) * o, y = agY(x, z), r = AGACLAR[Math.floor(kar(i, 6) * AGACLAR.length)];
-      koni([x, 0, z], y - o, y + 4 * b, 1.1 * b, 1.1 * b, 4, KABUK); koni([x, 0, z], y + 3 * b, y + 8 * b, 2.6 * b, 5.4 * b, 7, r); koni([x, 0, z], y + 8 * b, y + 15 * b, 5.4 * b, 0.6 * b, 7, r);
-    });
-    S3.koy(new Float32Array(KATI));
-    KATI = eski;
-  }
   function sahneKur() {
     if (!S3) return;
-    KATI = []; SAYDAM = [];
-    const RB = KOY_R * KZ, N = AG + 1, gen = (IZGARA - 1) * HUCRE * KZ * OVA, zp = new Float32Array(N * N * 3), zu = new Float32Array(N * N * 2), ix = new Uint16Array(AG * AG * 6);
+    SAYDAM = [];
+    const RB = KOY_R * KZ;
     const S = { govde: [], dal: [], bogum: [], yuzuk: [], halka: SAYDAM, R: RB, ust: A ? A.ust : 220 };
     yaricapTaban = RB;
-    koyKur();
-    for (let s = 0; s < N; s++) for (let k = 0; k < N; k++) { const n = s * N + k; zp[n * 3] = (k / AG - 0.5) * gen; zp[n * 3 + 1] = ZEMIN.y[n] * HK; zp[n * 3 + 2] = (s / AG - 0.5) * gen; zu[n * 2] = k / AG; zu[n * 2 + 1] = s / AG; }
-    for (let s = 0, o = 0; s < AG; s++) for (let k = 0; k < AG; k++) { const a = s * N + k, b = a + 1, c2 = a + N, d = c2 + 1; ix[o++] = a; ix[o++] = c2; ix[o++] = b; ix[o++] = b; ix[o++] = c2; ix[o++] = d; }
-    S3.zemin({ doku: ZEMIN.doku, en: DOKU, p: zp, uv: zu, ix, koyR: RB });
+    S3.zemin(KZ); S3.koy();
     const dal = (P0, P1, P2, P3, w0, w1, renk, N2, M) => S.dal.push({ P: [P0, P1, P2, P3], w0, w1, renk, N: N2, M });
     const govdeF = (t) => sinirla(0.72 + t.adet * 0.035, 0.72, 1.6), dalEn = (d) => Math.max(3.4, 8.4 - (d - 1) * 1.7);
     if (A) {
@@ -764,7 +622,7 @@ window.AnahtarSoy = (() => {
       for (const g of G) if (g.kisiler.length > 1) S.yuzuk.push({ C: [g.pos[0], g.pos[1] - 2, g.pos[2]], r: ucEn(g) * (V && V.dal.has(g.no) ? 1.24 : 1.04) + 1.4, renk: V && !V.grup.has(g.no) ? sol(BAG) : BAG });
     }
     S3.agac(S, HAFIF);
-    KATI = []; SAYDAM = [];
+    SAYDAM = [];
     kirli = true;
   }
 
@@ -792,7 +650,7 @@ window.AnahtarSoy = (() => {
     kay[0] = -2 * ox / W; kay[1] = 2 * oy / H;
     const aw = W - ox * 2, ah = Math.max(120, H - oy * 2), tan = Math.tan(FOV / 2);
     const ust = A ? A.ust : 220, yay = A ? A.E : yaricapTaban * 1.02;
-    egim = aw < ah ? 1.0 : 1.18; // dik ekranda biraz daha yukarıdan bakılır: dallar ekranda yayılır
+    egim = aw < ah ? 1.12 : 1.31; // dik ekranda biraz daha yukarıdan bakılır: dallar ekranda yayılır
     const dik = ust * Math.sin(egim) + 2 * yay * Math.cos(egim);
     fit = Math.max(dik / 2 / tan * (H / ah), yay / tan / (aw / H)) * 1.02; fitY = A ? A.ust * 0.42 : 30;
     kirli = true;
@@ -845,7 +703,7 @@ window.AnahtarSoy = (() => {
     xx /= xl; xz /= xl;
     const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
     yakinD = Math.max(6, kam.uz * 0.04);
-    const uzak = uzakD = kam.uz * 5 + 6000, f = 1 / Math.tan(FOV / 2), en = W / H;
+    const uzak = uzakD = kam.uz + 30000 * KZ, f = 1 / Math.tan(FOV / 2), en = W / H;
     const a = f / en, c2 = (uzak + yakinD) / (yakinD - uzak), d = 2 * uzak * yakinD / (yakinD - uzak);
     const tx = -(xx * ex + xy * ey + xz * ez), ty = -(yx * ex + yy * ey + yz * ez), tz = -(zx * ex + zy * ey + zz * ez);
     /* MVP = izdüşüm × bakış (sütun sıralı) */
@@ -1721,14 +1579,16 @@ window.AnahtarSoy = (() => {
   const KONUM = new Map(); // yerlerin haritadaki gerçek konumu (aynı adlı yerleşimden, yalnız bellekte)
   try { ghAcik = localStorage.getItem('soyagacim-gercek-harita') !== '0'; } catch { /* okunamıyor */ }
   const ghZ = (s) => Math.log2(s * 46.6 * 360 / 512), ghS = (z) => 2 ** z * 512 / 360 / 46.6;
-  const ghEgim = (s) => 52 * yum((ghZ(s) - 9.5) / 4.5); // uzakta düz, sokaklara inince eğik bakış
+  const ghEgim = (s) => { const z = ghZ(s); return 26 + 14 * yum((z - 4.6) / 3) + 12 * yum((z - 9.5) / 4.5); }; // 0.20.0: arazi üç boyutlu; uzakta da hafif eğik bakılır, sokaklara inince daha çok
   const ghYon = (s) => -45 * yum((ghZ(s) - 9.5) / 4.5); // 0.18.0: sokaklara inince şehre güneydoğu köşesinden, çaprazlama bakılır (izometrik)
-  const enYakin = () => (ghVar ? ghS(18.6) : 260);
-  const ghYolda = () => ghAcik && !!GH && !GH.hazir() && !GH.bozuk; // yükleniyor
+  const ghSokak = () => ghVar && GH.sokakli(); // sokak haritası gelebilir; yoksa yakınlık uydu görüntüsünün netliğiyle sınırlıdır
+  const evimde = () => { const [cx, cy] = haritaOrta(); return Math.hypot((cx - HH2.x) / HH2.s - hx(YERLER[KOK].lon), (cy - HH2.y) / HH2.s - hy(YERLER[KOK].lat)) < 14; }; // Şambayat çevresinin daha ayrıntılı görüntüsü vardır
+  const enYakin = () => (ghVar ? ghS(ghSokak() ? 18.6 : evimde() ? 14.4 : 12) : 260);
+  const ghYolda = () => !!GH && !GH.hazir() && !GH.bozuk; // yükleniyor
   function ghKur() {
-    if (!ghAcik || !window.SoyGercek || !HM) return;
-    if (!GH) GH = window.SoyGercek($('soy-gercek'), ghHaber, () => ({ hafif: HAFIF, oran: Math.min(HAFIF ? 1 : PARMAKLI ? 1.5 : 2, window.devicePixelRatio || 1), parca: HAFIF ? 12 : PARMAKLI ? 30 : 80 }));
-    if (navigator.onLine !== false) { if (GH.bozuk) GH.yeniden(); else GH.kur(); }
+    if (!window.SoyHarita3B || !HM) return;
+    if (!GH) GH = window.SoyHarita3B($('soy-gercek'), ghHaber, () => ({ hafif: HAFIF, oran: Math.min(HAFIF ? 1 : PARMAKLI ? 1.6 : 2, window.devicePixelRatio || 1), parca: HAFIF ? 12 : PARMAKLI ? 30 : 80, koyu: koyu(), sokak: ghAcik, hareketsiz: azHareket.matches, betik, yerler: YERLER.map((y) => ({ lon: y.lon, lat: y.lat, b: y.ilce ? 0.3 + (y.lon * 97 % 1) * 0.45 : BUYUK_IL.includes(y.ad) ? 2.4 : 1.2 })) }));
+    if (GH.bozuk) GH.yeniden(); else { GH.yeniden(); GH.kur(); }
     ghHaber();
   }
   /* 0.14.0: haritadan çıkınca (ya da uygulama arkaya geçince) harita bellekten atılır; dönünce yeniden kurulur */
@@ -1742,8 +1602,9 @@ window.AnahtarSoy = (() => {
     }, sure);
   }
   function ghSil() { if (GH) GH.sil(); KONUM.clear(); MAHKONUM.clear(); MAH_AD.clear(); ghBekle = 0; ghUcus = null; ghHaber(); }
-  function ghHaber() {
-    const v = ghAcik && gorunus === 'harita' && !!GH && GH.hazir();
+  function ghHaber(yalniz) {
+    if (yalniz === true) { kirli = true; return; }
+    const v = gorunus === 'harita' && !!GH && GH.hazir();
     if (v !== ghVar) {
       const [cx, cy, alan] = haritaOrta(), C = [(cx - HH2.x) / HH2.s, (cy - HH2.y) / HH2.s];
       ghVar = v; ghUcus = null;
@@ -1756,6 +1617,7 @@ window.AnahtarSoy = (() => {
       if ($('dlg-soy').open) ipucuYaz();
     }
     if (ghVar) ghKonum();
+    if (ghVar && !ghSokak() && HH2.s > enYakin() * 1.01) { const [cx, cy] = haritaOrta(), k = enYakin() / HH2.s; ghUcus = null; HH2.x = cx - (cx - HH2.x) * k; HH2.y = cy - (cy - HH2.y) * k; HH2.s *= k; } // internet kesildi: uydunun net olduğu yakınlığa çekilir
     kirli = true;
   }
   const yerXY = (key, y) => { const g = ghVar ? KONUM.get(key) : null; return g ? [hx(g.lon), hy(g.lat)] : [hx(y.lon), hy(y.lat)]; };
@@ -1822,7 +1684,7 @@ window.AnahtarSoy = (() => {
   function evAdim(simdi) {
     yerSigdir(simdi);
     const y = YOLCU;
-    if (!ghVar || ghElle || ghUcus || !y || !y.bitti || y.evde || y.id !== secili) return;
+    if (!ghSokak() || ghElle || ghUcus || !y || !y.bitti || y.evde || y.id !== secili) return;
     const e = kisiEvi(y.id), n = e && HM.noktalar.get(e.yer);
     if (!e || !e.ara || !n || HM.kisi.get(y.id).mezar != null) return; // mezarında biten yolculuk mahalleye inmez
     if (e.X != null) { y.evde = true; ghUc([e.X, e.Y], ghS(15.6), 'ev'); return; }
@@ -1895,6 +1757,7 @@ window.AnahtarSoy = (() => {
   function ghUc(b, s, key) {
     const [cx, cy, alan] = haritaOrta(), a = [(cx - HV.x) / HV.s, (cy - HV.y) / HV.s], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const so = Math.min(alan.w, alan.h) / (L * 1.5 + 1e-6);
+    if (!ghSokak()) s = Math.min(s, ghS(11.6));
     ghUcus = { a, b: [...b], sa: HV.s, sb: s, so, key, t0: performance.now(), sure: azHareket.matches ? 1 : sinirla(900 + Math.abs(Math.log(s / HV.s)) * 250 + Math.sqrt(L) * 70, 1000, 4200) };
     kirli = true;
   }
@@ -1910,6 +1773,58 @@ window.AnahtarSoy = (() => {
     const yon = ghYon(s) * Math.PI / 180, arka = -gx * Math.sin(yon) + gy * Math.cos(yon); // kameraya doğru (bakışın tersi) uzaklık
     const f = Math.min(1, arka > 0 ? 1.2 * H / arka : 1, 30 * H / (Math.hypot(gx, gy) + 1));
     return GH.nokta((Cx + gx * f / s) / 46.6 + 25.4, 42.6 - (Cy + gy * f / s) / 60);
+  }
+  const BUYUK_IL = ['Sivas', 'Bursa', 'Kayseri', 'Diyarbakır', 'Samsun', 'Erzurum', 'Van', 'Trabzon', 'Gaziantep', 'Konya', 'Adana', 'Antalya', 'İzmir', 'Ankara', 'İstanbul'];
+  const lonU = (x) => x / 46.6 + 25.4, latU = (y) => 42.6 - y / 60;
+  /* 0.20.0 · Şambayat'tan yaşanan yerlere uzanan dal: arazinin üstünden aşan bir yay, yere düşen gölgesiyle */
+  function ghDal(c, d, a, b, yol, vurgu, evYakin, gece) {
+    if (a.bas === b.bas || a.key === 'dis' || b.key === 'dis') return;
+    const p = Math.hypot(b.ex - a.ex, b.ey - a.ey), N = 40, U = [], G = [], ha = GH.yukseklik(lonU(a.bas.X), latU(a.bas.Y)), hb = GH.yukseklik(lonU(b.bas.X), latU(b.bas.Y));
+    if (p < 26 || p > 4 * Math.max(W, H)) return;
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, x = a.bas.X + (b.bas.X - a.bas.X) * t, y = a.bas.Y + (b.bas.Y - a.bas.Y) * t, k = 4 * t * (1 - t);
+      const q = GH.nokta(lonU(x), latU(y), k * p * 0.3, ha + (hb - ha) * t); if (q[2] <= 0) return;
+      const g = GH.nokta(lonU(x + k * p * 0.05 / HV.s), latU(y + k * p * 0.04 / HV.s), 0, ha + (hb - ha) * t); U.push(q); G.push(g);
+    }
+    const alfa = (yol && !vurgu ? 0.3 : 1) * (1 - evYakin), w0 = sinirla(2.4 + Math.sqrt(d.ids.size) * 0.9, 3, 7) * (vurgu ? 1.25 : 1);
+    if (alfa < 0.02) return;
+    const serit = (P, kat) => { c.beginPath(); const S = P.map((q, i) => { const o = P[Math.max(0, i - 1)], e = P[Math.min(N, i + 1)], dx = e[0] - o[0], dy = e[1] - o[1], l = Math.hypot(dx, dy) || 1, w = w0 * kat * (1 - 0.62 * i / N) / 2; return [-dy / l * w, dx / l * w]; }); P.forEach((q, i) => c[i ? 'lineTo' : 'moveTo'](q[0] + S[i][0], q[1] + S[i][1])); for (let i = N; i >= 0; i--) c.lineTo(P[i][0] - S[i][0], P[i][1] - S[i][1]); c.closePath(); };
+    c.save();
+    c.globalAlpha = alfa * (gece ? 0.4 : 0.24); c.fillStyle = '#050b14'; serit(G, 1.1); c.fill();
+    c.globalAlpha = alfa;
+    const r = c.createLinearGradient(a.ex, a.ey, b.ex, b.ey), R = vurgu ? ['#ffe28a', '#ff9d2e'] : gece ? ['#ffd98a', '#e9a94c'] : ['#fff3cf', '#f2c36a'];
+    r.addColorStop(0, R[0]); r.addColorStop(1, R[1]);
+    c.strokeStyle = 'rgba(40,22,6,.55)'; c.lineWidth = 1.6; serit(U, 1); c.stroke();
+    if (vurgu || gece) { c.shadowColor = 'rgba(255,190,70,.9)'; c.shadowBlur = 9; }
+    c.fillStyle = r; c.fill();
+    c.restore();
+  }
+  /* uydu haritasında yer adları: önce iller, yaklaşınca ilçeler; aileden birinin yeri zaten işaretinde yazar */
+  let AD_SIRA = null;
+  function ghAdlar(c, N, gece) {
+    const pay = 1 - GH.sokakPay(), z = ghZ(HV.s);
+    if (pay < 0.05) return;
+    if (!AD_SIRA) { const B = BUYUK_IL; AD_SIRA = YERLER.map((y) => ({ y, o: y.ilce ? -1 : B.indexOf(y.ad) + 1 })).sort((p, q) => q.o - p.o); }
+    const dolu = [], aile = new Set(N.map((n) => n.ad)), sigar = (x, y, w, h) => { if (dolu.some((d) => Math.abs(d[0] - x) < (d[2] + w) / 2 && Math.abs(d[1] - y) < (d[3] + h) / 2)) return false; dolu.push([x, y, w, h]); return true; };
+    for (const n of N) if (n.bas === n) { dolu.push([n.ex, n.ey, 40, 40], [n.ex, n.ey + 26, n.ad.length * 8 + 22, 20]); }
+    c.save(); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+    const yaz = (ad, x, y, boy, kalin, renk, hale) => { c.font = `${kalin} ${boy}px system-ui, "Segoe UI", sans-serif`; c.strokeStyle = hale; c.lineWidth = 3; c.strokeText(ad, x, y); c.fillStyle = renk; c.fillText(ad, x, y); };
+    if (z < 8) {
+      c.globalAlpha = pay * 0.85 * (1 - yum((z - 7) / 1));
+      for (const [ad, lon, lat] of [['K A R A D E N İ Z', 34.6, 42.9], ['A K D E N İ Z', 31.2, 35.2], ['E G E', 25.4, 38.7], ['Marmara', 28.1, 40.72], ['Van Gölü', 42.95, 38.63], ['Tuz Gölü', 33.4, 38.75]]) { const q = GH.nokta(lon, lat), b = ad.length > 9 || ad === 'E G E' ? 13 : 10.5; if (ad[1] !== ' ' && z < 5.4) continue; c.font = `italic 500 ${b}px ${YAZI}`; c.fillStyle = '#cfe6f5'; if (sigar(q[0], q[1], ad.length * b * 0.6, 16)) c.fillText(ad, q[0], q[1]); }
+    }
+    for (const { y, o } of AD_SIRA) {
+      const enAz = o > 0 ? 4 : o === 0 ? 5.5 : 8.1;
+      if (z < enAz || aile.has(y.ad)) continue;
+      const q = GH.nokta(y.lon, y.lat);
+      if (q[2] <= 0 || q[0] < -30 || q[1] < -10 || q[0] > W + 30 || q[1] > H + 10) continue;
+      const b = y.ilce ? sinirla(10.5 + (z - 8) * 0.9, 10.5, 14) : sinirla(11 + (z - 5) * 1.1, 11, 17);
+      if (!sigar(q[0], q[1] - 9, y.ad.length * b * 0.6 + 14, b + 12)) continue;
+      c.globalAlpha = pay * yum((z - enAz) / 0.35 + (o > 0 ? 1 : 0));
+      c.beginPath(); c.arc(q[0], q[1], y.ilce ? 1.8 : 2.6, 0, TAU); c.fillStyle = gece ? '#ffd48a' : '#fff'; c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 1.4; c.stroke(); c.fill();
+      yaz(y.ad, q[0], q[1] - b * 0.75 - 3, b, y.ilce ? 600 : 700, gece ? '#ffe9c4' : '#fff', 'rgba(8,14,22,.72)');
+    }
+    c.restore();
   }
   /* gerçek haritada işaretler yerinden oynatılmaz: birbirine değenler tek işarette toplanır, sayıları toplanır; yakınlaşınca ayrılır */
   function ghKume(N) {
@@ -1948,7 +1863,7 @@ window.AnahtarSoy = (() => {
   function gercekAyarla(v) {
     ghAcik = v === 'gercek';
     try { localStorage.setItem('soyagacim-gercek-harita', ghAcik ? '1' : '0'); } catch { /* saklanamıyor */ }
-    if (!ghAcik) { yolcuDur(); ghElle = false; ghSil(); } else if (gorunus === 'harita' && $('dlg-soy').open) ghKur();
+    if (gorunus === 'harita' && $('dlg-soy').open) ghKur();
   }
   window.addEventListener('offline', () => { if (GH) ghHaber(); });
   window.addEventListener('online', () => { if (GH && gorunus === 'harita' && $('dlg-soy').open) ghKur(); });
@@ -1991,7 +1906,7 @@ window.AnahtarSoy = (() => {
   const ikili = (a, k, b, t) => { const u = 1 - t; return [u * u * a[0] + 2 * u * t * k[0] + t * t * b[0], u * u * a[1] + 2 * u * t * k[1] + t * t * b[1]]; };
   const egriTepe = (a, b, alttan) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.22; return [(a[0] + b[0]) / 2, alttan ? Math.max(a[1], b[1]) + L : Math.min(a[1], b[1]) - L]; }; // mezara dönüş alttan gider: gidiş yoluyla üst üste binmez
   const haritaOrta = () => { const a = bosAlan(); return [a.ox, a.h / 2, a]; };
-  const yakinOlcek = (alan) => ghVar ? ghS(15.2) : sinirla(Math.min(alan.w / 8.5, alan.h / 6.5), 34, 64); // 0.8.0: varınca yerin evleri görünür
+  const yakinOlcek = (alan) => ghVar ? ghS(ghSokak() ? 15.2 : 11.2) : sinirla(Math.min(alan.w / 8.5, alan.h / 6.5), 34, 64); // 0.8.0: varınca yerin evleri görünür
   function kartKucult() {
     const k = $('soy-kart');
     if (k.hidden || !secili || k.classList.contains('kucuk')) return;
@@ -2188,7 +2103,7 @@ window.AnahtarSoy = (() => {
       x0 = y0 = Infinity; x1 = y1 = -Infinity;
       for (const key of anahtarlar) { const n = HM.noktalar.get(key); if (!n) continue; x0 = Math.min(x0, n.X); x1 = Math.max(x1, n.X); y0 = Math.min(y0, n.Y); y1 = Math.max(y1, n.Y); }
       if (x0 === Infinity) return haritaSigdir(null, aninda);
-      const gen = ghVar || ghYolda() ? Math.max(120, (x1 - x0) * 1.34 + 20) : Math.max(300, (x1 - x0) * 1.5 + 90), boy = ghVar || ghYolda() ? Math.max(90, (y1 - y0) * 1.3 + 30) : Math.max(170, (y1 - y0) * 1.5 + 90), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+      const gen = ghVar || ghYolda() ? Math.max(120, (x1 - x0) * 1.2 + 16) : Math.max(300, (x1 - x0) * 1.5 + 90), boy = ghVar || ghYolda() ? Math.max(90, (y1 - y0) * 1.3 + 30) : Math.max(170, (y1 - y0) * 1.5 + 90), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
       x0 = mx - gen / 2; x1 = mx + gen / 2; y0 = my - boy / 2; y1 = my + boy / 2;
     }
     const s = Math.min(a.w / (x1 - x0), a.h / (y1 - y0));
@@ -2353,6 +2268,7 @@ window.AnahtarSoy = (() => {
     if (ghVar) {
       const kart = $('soy-kart');
       ghBak(HV, true);
+      $('soy-harita').classList.toggle('uydu', GH.sokakPay() < 0.5);
       $('soy-hr-kaynak').style.bottom = `${W < 720 && !kart.hidden ? kart.offsetHeight + 14 : W < 720 ? 6 : 40}px`; // kaynak yazısı kartın altında kalmaz
       c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, t.width, t.height);
     } else haritaTaban(c, t, dpr, s, X, Y, gece, zaman);
@@ -2425,12 +2341,14 @@ window.AnahtarSoy = (() => {
       const vurgu = !!yol && [...d.ids].some((id) => yol.has(id));
       if (Number(vurgu) !== gecis) continue;
       const a = HM.noktalar.get(d.a), b = HM.noktalar.get(d.b);
+      if (ghVar) { ghDal(c, d, a, b, yol, vurgu, evYakin, gece); continue; }
       if (!dalYolu(c, a.ex, a.ey, b.ex, b.ey, (4 + 2.4 * Math.sqrt(d.ids.size)) * zf, d.yon)) continue;
       c.globalAlpha = (yol && !vurgu ? 0.32 : 1) * (1 - (ghVar ? 1 : 0.72) * evYakin); // gerçek sokakların üstünü dal örtmez
       if (vurgu) { c.strokeStyle = '#f2c14e'; c.lineWidth = 5; c.stroke(); }
       c.fillStyle = kabuk; c.fill();
       c.globalAlpha = 1;
     }
+    if (ghVar) ghAdlar(c, N, gece);
     /* seçilen kişinin yolu: duraklar arasında beyaz zemin üstünde akan al kesikler; gidilen kısım altın ve ışıklı */
     const o = secili ? HM.kisi.get(secili) : null, yc = YOLCU && YOLCU.id === secili && !YOLCU.bitti ? YOLCU : null;
     let igne = null, altYazi = '', mezarda = false;
@@ -2464,12 +2382,12 @@ window.AnahtarSoy = (() => {
       g.addColorStop(0, 'rgba(255,214,90,.75)'); g.addColorStop(1, 'rgba(255,214,90,0)');
       c.fillStyle = g; c.beginPath(); c.arc(k0.ex, k0.ey, r, 0, TAU); c.fill();
     }
-    c.fillStyle = kabuk; c.globalAlpha = 1 - evYakin;
+    c.fillStyle = kabuk; c.globalAlpha = ghVar ? 0 : 1 - evYakin;
     for (let i = 0; i < 5; i++) { const a = Math.PI * (0.15 + i * 0.175); c.beginPath(); c.moveTo(k0.ex - 3 * zf, k0.ey); c.quadraticCurveTo(k0.ex + Math.cos(a) * 9 * zf, k0.ey + 6 * zf, k0.ex + Math.cos(a) * 17 * zf, k0.ey + Math.sin(a) * 13 * zf); c.quadraticCurveTo(k0.ex + Math.cos(a) * 7 * zf, k0.ey + 3 * zf, k0.ex + 3 * zf, k0.ey); c.fill(); }
     c.beginPath(); c.arc(k0.ex, k0.ey, 8 * zf, 0, TAU); c.fill(); c.globalAlpha = 1;
     /* yapraklar: yaşayan sayısı kadar büyür; rüzgârda hafifçe salınır */
-    if (evYakin < 1) for (const n of N) {
-      if (!n.yasayan.length || (ghVar && n.bas !== n)) continue;
+    if (evYakin < 1 && !ghVar) for (const n of N) {
+      if (!n.yasayan.length) continue;
       const r = (17 + 5 * Math.sqrt(kumeSay(n))) * zf, rn = tohum('y' + n.key), adet = 4 + Math.floor(rn() * 3), soluk = n.yasayan.every((id) => K.get(id).vt);
       c.globalAlpha = (yol && !(o && (o.yer === n.key || o.dogum === n.key || o.mezar === n.key)) ? 0.55 : 1) * (1 - evYakin);
       for (let i = 0; i < adet; i++) {
@@ -2635,7 +2553,7 @@ window.AnahtarSoy = (() => {
       d.setAttribute('aria-pressed', String(ad === renk));
       tonlar.appendChild(d);
     }
-    secim($('soy-ay-harita'), [['gercek', 'Gerçek harita', 'Sokaklar ve binalar, internetle'], ['cizim', 'Çizim harita', 'İnternetsiz çalışır']], ghAcik ? 'gercek' : 'cizim', gercekAyarla);
+    secim($('soy-ay-harita'), [['gercek', 'Uydu ve sokaklar', 'Yaklaşınca sokaklar internetten gelir'], ['cizim', 'Yalnız uydu', 'İnternetsiz çalışır']], ghAcik ? 'gercek' : 'cizim', gercekAyarla);
     secim($('soy-ay-cizim'), [['tam', 'Tam çizim', 'En ayrıntılı'], ['hafif', 'Hafif çizim', 'Telefon zorlanıyorsa']], HAFIF ? 'hafif' : 'tam', hafifAyarla);
     { const p = $('soy-ay-kapanma'), yazi = kapanmaYazi(); p.textContent = yazi; p.hidden = !yazi; }
     secim($('soy-ay-hikaye'), [['sahne', 'Sahne', 'Her durak bir tablo'], ['harita', 'Harita', 'Yollar harita üstünde']], hkKip, hikayeKipAyarla);
@@ -2841,6 +2759,36 @@ window.AnahtarSoy = (() => {
     HKH.it = A.uret(c, w, h, { goz: [A.X(39.5), 8.8, A.Z(29.2)], hedef: [A.X(36.4), 0, A.Z(36.9)], fov: acilar(21, 43.6, w, h), tema: 'gun', abart: 14, duvar: true });
     HKD = null;
   }
+  /* 0.20.0 · harita anlatımı gerçek uydu haritasında geçer: bakış duraktan durağa uçar, yollar havadan kavislenir.
+     HU: haritası · HUB: şimdiki bakış {x, y (0–1 dünya), z, e (eğim)}. 3B çizilemiyorsa aşağıdaki çizim harita kalır */
+  let HU = null, HUB = null, huZ = 0;
+  const huYer = (a) => (typeof a === 'string' ? HKY[a] : a), huY = (lat) => 0.5 - Math.asinh(Math.tan(lat * Math.PI / 180)) / TAU;
+  function huKur() {
+    clearTimeout(huZ);
+    if (HU || !window.SoyHarita3B) return;
+    HU = window.SoyHarita3B($('soy-hk-uydu'), () => {}, () => ({ hafif: HAFIF, oran: Math.min(HAFIF ? 1 : PARMAKLI ? 1.6 : 2, window.devicePixelRatio || 1), koyu: false, sokak: false, hareketsiz: azHareket.matches, betik, yerler: [] }));
+    HU.kur();
+  }
+  function huSil() { clearTimeout(huZ); if (HU) HU.sil(); HU = null; HUB = null; }
+  function huDurak(w, h) {
+    const veri = hkHik.harita[hkNo] || hikayeBugunYer(), alt = $('soy-hk-alt').offsetHeight, ust = 70, bos = Math.max(150, h - ust - alt);
+    const O = (veri.o || [...new Set([...veri.y.flat(), ...veri.n.map((n) => n[0])])]).map(huYer), P = (O.length ? O : [[27, 41.5], [44, 36.5]]).map((p) => [p[0] / 360 + 0.5, huY(p[1])]);
+    const xs = P.map((p) => p[0]), ys = P.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const z = sinirla(Math.log2(Math.min((w - 110) / (x1 - x0 + 0.0022), (bos - 90) / (y1 - y0 + 0.0022) / 0.74) / 512), 3.6, 8.7);
+    return { no: hkNo, w, h, alt, veri, hedef: { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z, e: sinirla(30 + (z - 5) * 7, 30, 50) }, cy: ust + bos / 2 + 12, D: { Y: [], N: veri.n.map(([a, ad]) => ({ ad, x: 0, y: 0, kok: a === 'samb', lx: 0, ly: 0 })), alt } };
+  }
+  function huKare(w, h) {
+    if (!HKD || !HKD.hedef.z || HKD.no !== hkNo || HKD.w !== w || HKD.h !== h || HKD.alt !== $('soy-hk-alt').offsetHeight) HKD = huDurak(w, h);
+    const { hedef: q, D, veri } = HKD;
+    if (!HUB) HUB = azHareket.matches ? { ...q } : { ...q, z: q.z - 1, e: 20 }; // açılışta yukarıdan iner
+    const an = performance.now(), dt = Math.min(120, an - (HUB.an || an)), k = azHareket.matches ? 1 : 1 - Math.exp(-dt / 380), uz = Math.hypot(q.x - HUB.x, q.y - HUB.y) * 512 * 2 ** HUB.z / Math.max(w, 1); // uzak durağa giderken yükselip iner
+    HUB.x += (q.x - HUB.x) * k; HUB.y += (q.y - HUB.y) * k; HUB.z += (q.z - Math.min(1.4, uz * 1.1) - HUB.z) * k; HUB.e += (q.e - HUB.e) * k; HUB.an = an;
+    const lat = (y) => Math.atan(Math.sinh((0.5 - y) * TAU)) * 180 / Math.PI;
+    HU.bak(HUB.x * 360 - 180, lat(HUB.y), HUB.z, HUB.e, w / 2, HKD.cy, w, h);
+    D.Y = veri.y.map(([a, b]) => { const p = huYer(a), r = huYer(b), A = HU.nokta(...p), B = HU.nokta(...r), l = Math.hypot(A[0] - B[0], A[1] - B[1]), ha = HU.yukseklik(...p), hb = HU.yukseklik(...r), ya = huY(p[1]), yb = huY(r[1]); return Array.from({ length: 41 }, (_, i) => { const t = i / 40; return HU.nokta(p[0] + (r[0] - p[0]) * t, lat(ya + (yb - ya) * t), 4 * t * (1 - t) * l * 0.3, ha + (hb - ha) * t); }); });
+    veri.n.forEach(([a], i) => { const g = HU.nokta(...huYer(a)); D.N[i].x = g[0]; D.N[i].y = g[1]; });
+    return D;
+  }
   /* durağın yerleri, yolları ve bakılacak çerçeve; resim hazır olunca bir kez hesaplanır */
   function hkDurak(w, h) {
     const S = HKH.S, A = arazi(), veri = hkHik.harita[hkNo] || hikayeBugunYer(), yer = (a) => (typeof a === 'string' ? (a === 'samb' ? [YERLER[KOK].lon, YERLER[KOK].lat] : HKY[a]) : a);
@@ -2865,8 +2813,10 @@ window.AnahtarSoy = (() => {
     hkKare = requestAnimationFrame(hkKareCiz);
     const r = $('soy-hk-resim'), w = r.clientWidth, h = r.clientHeight, t = $('soy-hk-tuval'), dpr = Math.min(2, window.devicePixelRatio || 1);
     if (!w || !h || !arazi()) return;
-    if (!HKH || Math.abs(HKH.W - w) > 2 || Math.abs(HKH.H - h) > h * 0.12 || HKH.renk !== renk) hkHaritaKur(w, h);
-    if (HKH.it) {
+    const uydu = !!HU && HU.hazir(), bekle = !!HU && !uydu && !HU.bozuk;
+    $('soy-hk-uydu').hidden = !uydu;
+    if (!uydu && !bekle && (!HKH || Math.abs(HKH.W - w) > 2 || Math.abs(HKH.H - h) > h * 0.12 || HKH.renk !== renk)) hkHaritaKur(w, h);
+    if (!uydu && !bekle && HKH.it) {
       const t0 = performance.now();
       let a;
       do { a = HKH.it.next(); if (a.value && !HKH.S) HKH.S = a.value; } while (!a.done && performance.now() - t0 < 14);
@@ -2875,15 +2825,20 @@ window.AnahtarSoy = (() => {
     if (t.width !== Math.round(w * dpr) || t.height !== Math.round(h * dpr)) { t.width = Math.round(w * dpr); t.height = Math.round(h * dpr); }
     const c = t.getContext('2d');
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    c.fillStyle = TON[renk].c; c.fillRect(0, 0, w, h);
-    if (!HKH.S) { c.fillStyle = 'rgba(255, 255, 255, .85)'; c.font = '600 15px system-ui, "Segoe UI", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Harita hazırlanıyor…', w / 2, h * 0.36); return; }
-    let yeni = false;
-    if (!HKD || HKD.no !== hkNo || HKD.w !== w || HKD.h !== h || HKD.alt !== $('soy-hk-alt').offsetHeight) { yeni = !HKD; HKD = hkDurak(w, h); }
-    const D = HKD, k = yeni || azHareket.matches ? 1 : 0.07;
-    HKV.x += (D.hedef.x - HKV.x) * k; HKV.y += (D.hedef.y - HKV.y) * k; HKV.s += (D.hedef.s - HKV.s) * k;
-    const s = HKV.s, X = (x) => HKV.x + x * s, Y = (y) => HKV.y + y * s, zaman = azHareket.matches ? 99 : (simdi - hkT0) / 1000;
-    c.imageSmoothingQuality = 'high';
-    c.drawImage(HKH.t, HKV.x, HKV.y, HKH.W * s, HKH.H * s);
+    if (uydu) c.clearRect(0, 0, w, h); else { c.fillStyle = TON[renk].c; c.fillRect(0, 0, w, h); }
+    if (!uydu && (bekle || !HKH.S)) { c.fillStyle = 'rgba(255, 255, 255, .85)'; c.font = '600 15px system-ui, "Segoe UI", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Harita hazırlanıyor…', w / 2, h * 0.36); return; }
+    let D, s = 1, X = (x) => x, Y = X, yeni = false;
+    const zaman = azHareket.matches ? 99 : (simdi - hkT0) / 1000;
+    if (uydu) D = huKare(w, h);
+    else {
+      if (!HKD || HKD.hedef.z || HKD.no !== hkNo || HKD.w !== w || HKD.h !== h || HKD.alt !== $('soy-hk-alt').offsetHeight) { yeni = !HKD || !!HKD.hedef.z; HKD = hkDurak(w, h); }
+      D = HKD;
+      const k = yeni || azHareket.matches ? 1 : 0.07;
+      HKV.x += (D.hedef.x - HKV.x) * k; HKV.y += (D.hedef.y - HKV.y) * k; HKV.s += (D.hedef.s - HKV.s) * k;
+      s = HKV.s; X = (x) => HKV.x + x * s; Y = (y) => HKV.y + y * s;
+      c.imageSmoothingQuality = 'high';
+      c.drawImage(HKH.t, HKV.x, HKV.y, HKH.W * s, HKH.H * s);
+    }
     /* yollar: sırayla uzar, ucunda ışık */
     c.lineCap = 'round'; c.lineJoin = 'round';
     D.Y.forEach((P, i) => {
@@ -2927,6 +2882,7 @@ window.AnahtarSoy = (() => {
     const harita = hkKip === 'harita' && !!arazi();
     $('soy-hk-resim').classList.toggle('harita', harita);
     hkT0 = performance.now();
+    if (harita) huKur(); else { $('soy-hk-uydu').hidden = true; clearTimeout(huZ); huZ = setTimeout(huSil, 20000); }
     if (harita) { $('soy-hk-ates').hidden = true; $('soy-hk-resim').classList.remove('kb', 'kb2'); if (!hkKare) hkKare = requestAnimationFrame(hkKareCiz); }
     else hikayeSahne();
   }
@@ -3084,7 +3040,7 @@ window.AnahtarSoy = (() => {
     hikayeDinleYaz();
     hikayeCiz();
   }
-  function hikayeKapandi() { hikayeDur(); cancelAnimationFrame(hkKare); hkKare = 0; $('soy-hk-resim').classList.remove('kb', 'kb2'); }
+  function hikayeKapandi() { hikayeDur(); cancelAnimationFrame(hkKare); hkKare = 0; huSil(); $('soy-hk-resim').classList.remove('kb', 'kb2'); }
   function hikayeSil() {
     if ($('dlg-soy-hikaye').open) $('dlg-soy-hikaye').close();
     hikayeKapandi();
@@ -3195,7 +3151,7 @@ window.AnahtarSoy = (() => {
   }
   function gorunumHazirla() { // seçili görünümün içeriğini kurar
     if (gorunus === 'maket') {
-      zeminHazirla(); if (!s3Yok) s3Kur();
+      if (!s3Yok) s3Kur();
       if (maketEski) { maketEski = false; sahneKur(); etiketCiz(); }
     } else if (gorunus === 'tablo') tabloCiz();
     else { haritaKur(); haritaYerKur(); }
@@ -3360,7 +3316,7 @@ window.AnahtarSoy = (() => {
     if ($('dlg-soy-kisi').open) $('dlg-soy-kisi').close();
     if ($('dlg-soy').open) $('dlg-soy').close();
     cancelAnimationFrame(kare); kare = 0;
-    K = new Map(); A = null; ETIKET = []; secili = ''; form = null; KATI = []; SAYDAM = [];
+    K = new Map(); A = null; ETIKET = []; secili = ''; form = null; SAYDAM = [];
     TD = null; HM = null; YB = []; EB = []; $('soy-evler').replaceChildren(); iz = []; seciliYer = null; maketEski = true; yolcuSil(); sesKapat(); HTABAN = null; HTABAN_A = ''; HTABAN_B = null; kartTam = false; bakis = ''; ayarSil(); $('soy-kart').classList.remove('kucuk', 'tam'); coklu = false; secilenler = [];
     for (const id of ['soy-kart', 'soy-liste-ic', 'soy-etiketler', 'soy-tablo-ic', 'soy-yerler', 'soy-iliski', 'soy-toplu', 'soy-kunye', 'soy-anahtar', 'soy-t-kim', 'soy-t-ozet', 'soy-mezarlar']) $(id).replaceChildren();
     $('soy-bag').classList.add('yok'); $('soy-adet').textContent = ''; $('soy-herkes-adet').textContent = ''; $('soy-liste').hidden = true; $('soy-liste').classList.remove('acik');
