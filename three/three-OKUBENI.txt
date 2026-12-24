@@ -1,8 +1,6 @@
 Three.js 0.188.0 (MIT lisansı, lisans: three-LICENSE.txt)
 İçindekiler: three çekirdeği, OrbitControls, GLTFLoader
 
-Henüz hiçbir sayfa bu dosyayı yüklemez. Kullanmak için:
-  <script defer src="three/three.min.js"></script>
-
-İnternetsiz de açılması gerekirse dosyayı sw.js içindeki önbellek listesine
-ekleyin (varsa) ve önbellek sürümünü artırın.
+Üç boyutlu ağacı çizer. soy.js bu dosyayı ve agac3b.js dosyasını yalnız
+3B görünüm ilk açıldığında yükler. Çevrimdışı da çalışsın diye ikisi de
+sw.js içindeki önbellek listesindedir.
